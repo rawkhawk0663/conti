@@ -35,6 +35,9 @@ Der Bauplan liegt als Artifact „Conti Bauplan“ beim Besitzer. Pakete:
 - **Escape** schliesst die oberste Seite (Buchung, Auftrag …) wie das Kreuz, ein offenes Menü oder Fenster zuerst (`_onEscape` in `lib/main.dart`). Auch mit dem Cursor in einem Textfeld.
 - App-Symbol: `tool/make_icon.py` (Verlauf Pink → Violett, weisses „C“ mit Punkt). Schriften: feste Schnitte aus `tool/make_fonts.py`.
 
+## Belege scannen (Android)
+- Knopf „Scannen“ in der Buchung (`lib/app/scanner.dart`, `ReceiptScanner`): Dokumentenscanner von Google Play über `google_mlkit_document_scanner` 0.7.2 (Rand erkennen, gerade ziehen, Filter, bis 10 Seiten, auch aus der Galerie). Ergebnis ist ein PDF, das als Beleg angehängt wird. Läuft ganz auf dem Gerät; das Scanner-Modul lädt Google Play beim ersten Mal selbst. Fehlt es (Handy ohne Google Play), erscheint ein Hinweis, „Foto“ geht weiter.
+
 ## Daten
 Datenordner `<ApplicationSupport>/Daten` (Windows `%APPDATA%\Conti\Conti\Daten`). Dieser Ordner wird in Paket 2 mit Dropbox abgeglichen.
 ```

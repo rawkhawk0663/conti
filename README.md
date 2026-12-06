@@ -18,7 +18,7 @@ Conti ist ein Kassenbuch („Milchbüechli“) für Einzelfirmen und Selbständi
 - **Buchungen erfassen:** Einnahmen, Ausgaben und Umbuchungen zwischen eigenen Konten, mit Datum, Text, Konto und Kategorie. Eine Quittung lässt sich auf mehrere Kategorien aufteilen.
 - **Konten** wie Bank, PostFinance, Bargeld und TWINT, mit Anfangsbestand und aktuellem Saldo.
 - **Kategorien** für Selbständige, fertig eingerichtet und änderbar, auch mit Unterkategorien (z. B. Spesen → Fahrspesen).
-- **Belege** an jede Buchung hängen: auf dem Handy direkt fotografieren, am Computer PDF oder Bild wählen.
+- **Belege** an jede Buchung hängen: auf dem Handy **scannen** (Conti erkennt den Rand der Quittung, zieht sie gerade und macht ein PDF, auch mit mehreren Seiten) oder fotografieren, am Computer PDF oder Bild wählen.
 - **Übersicht:** Gewinn des Jahres, Einnahmen und Ausgaben, Monatsbalken, Summen pro Kategorie, Kontostände.
 - **Suchen und filtern** nach Jahr, Art, Konto, Kategorie und Text.
 - **Kunden** mit Adresse, Kontakt und Notizen. Die Kundenkarte zeigt Aufträge, Aufgaben, Buchungen und den offenen Betrag.

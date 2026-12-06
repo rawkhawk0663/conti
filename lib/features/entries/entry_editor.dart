@@ -7,6 +7,7 @@ import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
 
 import '../../app/error_log.dart';
+import '../../app/scanner.dart';
 import '../../app/l10n.dart';
 import '../../app/theme.dart';
 import '../../core/conti_state.dart';
@@ -232,6 +233,31 @@ class _EntryEditorState extends State<EntryEditor> {
       final a = await s.addAttachmentBytes(bytes: await f.readAsBytes(), name: f.name, year: _e.date.year);
       _added.add(a);
       setState(() => _e.attachments.add(a));
+    }
+  }
+
+  /// Quittung scannen: Rand erkennen, gerade ziehen, als PDF anhängen.
+  Future<void> _scan() async {
+    final s = ContiScope.read(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final bytes = await ReceiptScanner.scanPdf();
+      if (bytes == null) return;
+      final a = await s.addAttachmentBytes(bytes: bytes, name: 'Beleg ${Day.toKey(DateTime.now())}.pdf', year: _e.date.year);
+      _added.add(a);
+      if (mounted) setState(() => _e.attachments.add(a));
+    } catch (e, st) {
+      ErrorLog.record(e, st, where: 'Beleg scannen');
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              'Scannen geht auf diesem Handy gerade nicht. Nimm stattdessen „Foto“.',
+              'Scanning does not work on this phone right now. Use “Photo” instead.',
+            ),
+          ),
+        ),
+      );
     }
   }
 
@@ -488,10 +514,12 @@ class _EntryEditorState extends State<EntryEditor> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
-                    tr(
-                      'Noch kein Beleg. Fotografiere die Quittung oder wähle eine Datei.',
-                      'No receipt yet. Take a photo or choose a file.',
-                    ),
+                    isMobile
+                        ? tr(
+                            'Noch kein Beleg. Scanne die Quittung, fotografiere sie oder wähle eine Datei.',
+                            'No receipt yet. Scan the receipt, take a photo or choose a file.',
+                          )
+                        : tr('Noch kein Beleg. Wähle eine Datei (PDF oder Bild).', 'No receipt yet. Choose a file (PDF or image).'),
                     style: TextStyle(color: c.muted),
                   ),
                 ),
@@ -500,6 +528,12 @@ class _EntryEditorState extends State<EntryEditor> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
+                    if (ReceiptScanner.available)
+                      FilledButton.tonalIcon(
+                        onPressed: _scan,
+                        icon: const Icon(Icons.document_scanner_outlined),
+                        label: Text(tr('Scannen', 'Scan')),
+                      ),
                     if (isMobile)
                       OutlinedButton.icon(
                         onPressed: _takePhoto,

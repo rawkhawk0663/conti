@@ -18,7 +18,7 @@ Conti is a simple cash book for sole traders and freelancers: income, expenses, 
 - **Record entries:** income, expenses and transfers between your own accounts, with date, description, account and category. One receipt can be split across several categories.
 - **Accounts** such as bank, PostFinance, cash and TWINT, with opening and current balance.
 - **Categories** for self-employed people, ready to use and editable, including subcategories (e.g. Expenses → Travel).
-- **Receipts** attached to any entry: take a photo on your phone, or choose a PDF or image on the computer.
+- **Receipts** attached to any entry: **scan** them on your phone (Conti detects the edges of the receipt, straightens it and makes a PDF, also with several pages) or take a photo, or choose a PDF or image on the computer.
 - **Overview:** profit of the year, income and expenses, monthly bars, totals per category, account balances.
 - **Search and filter** by year, type, account, category and text.
 - **Clients** with address, contact and notes. The client card shows orders, tasks, entries and the amount due.

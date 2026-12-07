@@ -27,7 +27,9 @@ class ReceiptScanner {
       } catch (_) {}
       return bytes;
     } on PlatformException catch (e) {
-      throw ScannerUnavailable('${e.code}: ${e.message}');
+      // Ohne Meldung: erste Zeile der Fehlerspur zeigt, wo es klemmt.
+      final detail = e.message ?? '${e.details ?? ''}'.split('\n').where((l) => l.trim().isNotEmpty).take(2).join(' / ');
+      throw ScannerUnavailable('${e.code}: $detail');
     } on MissingPluginException {
       throw ScannerUnavailable('nicht eingebaut');
     }

@@ -3,6 +3,8 @@ package app.conti.conti
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import com.google.android.gms.common.moduleinstall.InstallStatusListener
 import com.google.android.gms.common.moduleinstall.ModuleInstall
 import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
@@ -27,7 +29,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "conti/scanner").setMethodCallHandler { call, result ->
             when (call.method) {
-                "scan" -> scan(result)
+                "scan" -> scan(OnceResult(result))
                 else -> result.notImplemented()
             }
         }
@@ -38,14 +40,30 @@ class MainActivity : FlutterActivity() {
             result.error("busy", "Der Scanner ist schon offen.", null)
             return
         }
-        val options = GmsDocumentScannerOptions.Builder()
-            .setGalleryImportAllowed(true)
-            .setPageLimit(10)
-            .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_PDF)
-            .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
-            .build()
-        val scanner = GmsDocumentScanning.getClient(options)
-        ensureModule(scanner, { start(scanner, result) }, { reason -> result.error("module", reason, null) })
+        try {
+            val options = GmsDocumentScannerOptions.Builder()
+                .setGalleryImportAllowed(true)
+                .setPageLimit(10)
+                .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_PDF)
+                .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+                .build()
+            val scanner = GmsDocumentScanning.getClient(options)
+            try {
+                // Modul zuerst laden. Geht das nicht, trotzdem direkt versuchen.
+                ensureModule(scanner, { start(scanner, result, 0) }, { start(scanner, result, 0) })
+            } catch (e: Throwable) {
+                start(scanner, result, 0)
+            }
+        } catch (e: Throwable) {
+            result.error("prepare", describe(e), null)
+        }
+    }
+
+    /// Fehler mit Art und Ort, damit man den Grund sieht.
+    private fun describe(e: Throwable): String {
+        val where = e.stackTrace.firstOrNull()?.let { " bei ${it.className.substringAfterLast('.')}.${it.methodName}" } ?: ""
+        val cause = e.cause?.let { " (Ursache: ${it.javaClass.simpleName}: ${it.message})" } ?: ""
+        return "${e.javaClass.simpleName}: ${e.message}$where$cause"
     }
 
     /// Scanner-Modul bei Bedarf laden und erst danach weitermachen.
@@ -87,18 +105,31 @@ class MainActivity : FlutterActivity() {
             }
     }
 
-    private fun start(scanner: GmsDocumentScanner, result: MethodChannel.Result) {
-        scanner.getStartScanIntent(this)
-            .addOnSuccessListener { sender ->
-                pending = result
-                try {
-                    startIntentSenderForResult(sender, REQUEST_SCAN, null, 0, 0, 0)
-                } catch (e: Exception) {
-                    pending = null
-                    result.error("start", e.toString(), null)
+    /// Scanner öffnen. Lädt Google Play das Modul noch, bis zu 12 Mal alle 5 Sekunden nochmals versuchen.
+    private fun start(scanner: GmsDocumentScanner, result: MethodChannel.Result, attempt: Int) {
+        try {
+            scanner.getStartScanIntent(this)
+                .addOnSuccessListener { sender ->
+                    pending = result
+                    try {
+                        startIntentSenderForResult(sender, REQUEST_SCAN, null, 0, 0, 0)
+                    } catch (e: Throwable) {
+                        pending = null
+                        result.error("start", describe(e), null)
+                    }
                 }
-            }
-            .addOnFailureListener { e -> result.error("start", e.toString(), null) }
+                .addOnFailureListener { e ->
+                    val text = "${e.message}".lowercase()
+                    val loading = text.contains("download") || text.contains("waiting") || text.contains("unavailable")
+                    if (loading && attempt < 12) {
+                        Handler(Looper.getMainLooper()).postDelayed({ start(scanner, result, attempt + 1) }, 5000)
+                    } else {
+                        result.error("start", describe(e), null)
+                    }
+                }
+        } catch (e: Throwable) {
+            result.error("start", describe(e), null)
+        }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -128,5 +159,28 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val REQUEST_SCAN = 4711
+    }
+}
+
+/// Antwortet nur einmal (eine zweite Antwort würde Conti abstürzen lassen).
+private class OnceResult(private val inner: MethodChannel.Result) : MethodChannel.Result {
+    private var answered = false
+
+    override fun success(result: Any?) {
+        if (answered) return
+        answered = true
+        inner.success(result)
+    }
+
+    override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {
+        if (answered) return
+        answered = true
+        inner.error(errorCode, errorMessage, errorDetails)
+    }
+
+    override fun notImplemented() {
+        if (answered) return
+        answered = true
+        inner.notImplemented()
     }
 }

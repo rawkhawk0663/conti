@@ -61,9 +61,12 @@ class MainActivity : FlutterActivity() {
 
     /// Fehler mit Art und Ort, damit man den Grund sieht.
     private fun describe(e: Throwable): String {
-        val where = e.stackTrace.firstOrNull()?.let { " bei ${it.className.substringAfterLast('.')}.${it.methodName}" } ?: ""
+        val frames = e.stackTrace
+            .filter { !it.className.startsWith("java.") && !it.className.startsWith("kotlin.") }
+            .take(3)
+            .joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
         val cause = e.cause?.let { " (Ursache: ${it.javaClass.simpleName}: ${it.message})" } ?: ""
-        return "${e.javaClass.simpleName}: ${e.message}$where$cause"
+        return "${e.javaClass.simpleName}: ${e.message} bei $frames$cause"
     }
 
     /// Scanner-Modul bei Bedarf laden und erst danach weitermachen.

@@ -58,6 +58,10 @@ android {
     buildTypes {
         release {
             signingConfig = if (hasKey) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+            // Nicht verkleinern: Der Dokumentenscanner von Google Play stürzte im
+            // verkleinerten Build beim Anlegen ab (NullPointerException).
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }

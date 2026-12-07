@@ -36,7 +36,8 @@ Der Bauplan liegt als Artifact „Conti Bauplan“ beim Besitzer. Pakete:
 - App-Symbol: `tool/make_icon.py` (Verlauf Pink → Violett, weisses „C“ mit Punkt). Schriften: feste Schnitte aus `tool/make_fonts.py`.
 
 ## Belege scannen (Android)
-- Knopf „Scannen“ in der Buchung (`lib/app/scanner.dart`, `ReceiptScanner`): Dokumentenscanner von Google Play über `google_mlkit_document_scanner` 0.7.2 (Rand erkennen, gerade ziehen, Filter, bis 10 Seiten, auch aus der Galerie). Ergebnis ist ein PDF, das als Beleg angehängt wird. Läuft ganz auf dem Gerät; das Scanner-Modul lädt Google Play beim ersten Mal selbst. Fehlt es (Handy ohne Google Play), erscheint ein Hinweis, „Foto“ geht weiter.
+- Knopf „Scannen“ in der Buchung: Dokumentenscanner von Google Play (`play-services-mlkit-document-scanner` 16.0.0, Rand erkennen, gerade ziehen, Filter, bis 10 Seiten, auch aus der Galerie). Ergebnis ist ein PDF, das als Beleg angehängt wird.
+- Gestartet in `android/app/src/main/kotlin/app/conti/conti/MainActivity.kt` (Kanal `conti/scanner`), Dart-Seite `lib/app/scanner.dart` (`ReceiptScanner`). Kein Flutter-Plugin: Das Plugin gab beim ersten Mal auf, wenn Google Play das Scanner-Modul noch laden musste, und verschwieg den Grund. Jetzt lädt `ModuleInstall` das Modul zuerst (Hinweis „wird vorbereitet“ nach 2 s), Fehler kommen mit Grund zurück und stehen im Fehlerprotokoll. „Foto“ geht immer.
 
 ## Daten
 Datenordner `<ApplicationSupport>/Daten` (Windows `%APPDATA%\Conti\Conti\Daten`). Dieser Ordner wird in Paket 2 mit Dropbox abgeglichen.

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
@@ -240,20 +241,37 @@ class _EntryEditorState extends State<EntryEditor> {
   Future<void> _scan() async {
     final s = ContiScope.read(context);
     final messenger = ScaffoldMessenger.of(context);
+    // Lädt Google Play den Scanner zum ersten Mal, kann es etwas dauern.
+    var waited = false;
+    final timer = Timer(const Duration(seconds: 2), () {
+      waited = true;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(tr('Einen Moment, der Scanner wird vorbereitet …', 'One moment, the scanner is being prepared …')),
+          duration: const Duration(seconds: 30),
+        ),
+      );
+    });
     try {
       final bytes = await ReceiptScanner.scanPdf();
+      timer.cancel();
+      if (waited) messenger.hideCurrentSnackBar();
       if (bytes == null) return;
       final a = await s.addAttachmentBytes(bytes: bytes, name: 'Beleg ${Day.toKey(DateTime.now())}.pdf', year: _e.date.year);
       _added.add(a);
       if (mounted) setState(() => _e.attachments.add(a));
     } catch (e, st) {
+      timer.cancel();
+      if (waited) messenger.hideCurrentSnackBar();
       ErrorLog.record(e, st, where: 'Beleg scannen');
+      final reason = e is ScannerUnavailable ? e.reason : '$e';
       messenger.showSnackBar(
         SnackBar(
+          duration: const Duration(seconds: 10),
           content: Text(
             tr(
-              'Scannen geht auf diesem Handy gerade nicht. Nimm stattdessen „Foto“.',
-              'Scanning does not work on this phone right now. Use “Photo” instead.',
+              'Scannen ging nicht. Nimm stattdessen „Foto“.\nGrund: $reason',
+              'Scanning did not work. Use “Photo” instead.\nReason: $reason',
             ),
           ),
         ),

@@ -1,45 +1,35 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 
 /// Quittungen scannen (nur Android): Der Dokumentenscanner von Google Play
 /// erkennt den Rand, zieht das Blatt gerade, schneidet zu und kann mehrere
-/// Seiten aufnehmen. Er läuft ganz auf dem Handy. Das Ergebnis ist ein PDF.
+/// Seiten aufnehmen. Er läuft auf dem Handy. Das Ergebnis ist ein PDF.
+/// Gestartet wird er in `MainActivity.kt` (Kanal „conti/scanner“); dort wird
+/// das Scanner-Modul bei Bedarf zuerst geladen.
 class ReceiptScanner {
   ReceiptScanner._();
+
+  static const _channel = MethodChannel('conti/scanner');
 
   static bool get available => Platform.isAndroid;
 
   /// Scannt und gibt das PDF zurück (null = abgebrochen).
-  /// Wirft [ScannerUnavailable], wenn der Scanner auf dem Gerät fehlt.
+  /// Wirft [ScannerUnavailable] mit dem Grund, wenn es nicht geht.
   static Future<List<int>?> scanPdf() async {
-    final scanner = DocumentScanner(
-      options: DocumentScannerOptions(
-        documentFormats: const {DocumentFormat.pdf},
-        pageLimit: 10,
-        mode: ScannerMode.full,
-        isGalleryImport: true,
-      ),
-    );
     try {
-      final result = await scanner.scanDocument();
-      final path = result.pdf?.uri;
+      final path = await _channel.invokeMethod<String>('scan');
       if (path == null || path.isEmpty) return null;
-      final file = File(path.startsWith('file://') ? Uri.parse(path).toFilePath() : path);
+      final file = File(path);
       final bytes = await file.readAsBytes();
       try {
         await file.delete();
       } catch (_) {}
       return bytes;
     } on PlatformException catch (e) {
-      // Abbrechen meldet der Scanner als Fehler.
-      if ('${e.message}'.toLowerCase().contains('cancel')) return null;
-      throw ScannerUnavailable('${e.message}');
-    } finally {
-      try {
-        await scanner.close();
-      } catch (_) {}
+      throw ScannerUnavailable('${e.code}: ${e.message}');
+    } on MissingPluginException {
+      throw ScannerUnavailable('nicht eingebaut');
     }
   }
 }

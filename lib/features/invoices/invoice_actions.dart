@@ -343,8 +343,8 @@ Future<void> mailFlow(BuildContext context, Order order, {required bool reminder
                   'Your mail app is open with recipient, subject and text. The PDF is selected in Explorer: drag it into the e-mail. The text is also on the clipboard in case it is missing (Ctrl+V).',
                 )
               : tr(
-                  'Windows hat kein Standard-Mailprogramm geöffnet. Der Text ist in der Zwischenablage (Strg+V), das PDF liegt im Explorer bereit. Tipp: In Proton Mail unter Einstellungen „Als Standard-Mailprogramm festlegen“.',
-                  'Windows did not open a default mail app. The text is on the clipboard (Ctrl+V), the PDF is ready in Explorer. Tip: in Proton Mail, set it as the default mail app in its settings.',
+                  'Windows hat kein Standard-Mailprogramm geöffnet. Der Text ist in der Zwischenablage (Strg+V), das PDF liegt im Explorer bereit. Tipp: Lege dein Mailprogramm in Windows unter Einstellungen → Apps → Standard-Apps fest (für „MAILTO“).',
+                  'Windows did not open a default mail app. The text is on the clipboard (Ctrl+V), the PDF is ready in Explorer. Tip: set your mail app in Windows under Settings → Apps → Default apps (for “MAILTO”).',
                 ),
         ),
         actions: [FilledButton(onPressed: () => Navigator.pop(context), child: Text(tr('OK', 'OK')))],

@@ -1,10 +1,13 @@
 package app.conti.conti
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import androidx.core.content.FileProvider
 import com.google.android.gms.common.moduleinstall.InstallStatusListener
 import com.google.android.gms.common.moduleinstall.ModuleInstall
 import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
@@ -32,6 +35,49 @@ class MainActivity : FlutterActivity() {
                 "scan" -> scan(OnceResult(result))
                 else -> result.notImplemented()
             }
+        }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "conti/mail").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "compose" -> compose(
+                    call.argument<String>("to") ?: "",
+                    call.argument<String>("subject") ?: "",
+                    call.argument<String>("body") ?: "",
+                    call.argument<String>("path"),
+                    result,
+                )
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    /// E-Mail-Entwurf im Standard-Mailprogramm: Empfänger, Betreff, Text und PDF.
+    /// Gibt false zurück, wenn kein Mailprogramm da ist (dann allgemeines Teilen).
+    private fun compose(to: String, subject: String, body: String, path: String?, result: MethodChannel.Result) {
+        try {
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = if (path == null) "text/plain" else "application/pdf"
+                if (to.isNotBlank()) putExtra(Intent.EXTRA_EMAIL, arrayOf(to))
+                putExtra(Intent.EXTRA_SUBJECT, subject)
+                putExtra(Intent.EXTRA_TEXT, body)
+                if (path != null) {
+                    val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.contifiles", File(path))
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    clipData = ClipData.newRawUri("", uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                // Nur Mailprogramme anbieten (bzw. direkt das Standard-Mailprogramm).
+                selector = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
+            }
+            try {
+                startActivity(send)
+                result.success(true)
+            } catch (e: ActivityNotFoundException) {
+                send.selector = null
+                startActivity(Intent.createChooser(send, subject))
+                result.success(false)
+            }
+        } catch (e: Throwable) {
+            result.error("mail", describe(e), null)
         }
     }
 

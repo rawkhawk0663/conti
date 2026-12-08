@@ -324,6 +324,7 @@ class Order implements Synced {
     List<Session>? sessions,
     this.followUpId,
     List<DateTime>? reminders,
+    List<OrderMail>? mails,
     this.clientId,
     this.status = OrderStatus.open,
     List<OrderItem>? items,
@@ -340,6 +341,7 @@ class Order implements Synced {
   }) : items = items ?? [],
        sessions = sessions ?? [],
        reminders = reminders ?? [],
+       mails = mails ?? [],
        createdAt = createdAt ?? DateTime.now().toUtc(),
        updatedAt = updatedAt ?? DateTime.now().toUtc();
 
@@ -367,6 +369,10 @@ class Order implements Synced {
 
   /// Daten der verschickten Zahlungserinnerungen.
   List<DateTime> reminders;
+
+  /// Vorbereitete E-Mails (Rechnung, Zahlungserinnerung). Ob sie wirklich
+  /// verschickt wurden, weiss Conti nicht.
+  List<OrderMail> mails;
 
   /// Verrechnet, aber nach der Frist noch nicht bezahlt.
   bool overdue(DateTime today) => status == OrderStatus.invoiced && dueDate != null && dueDate!.isBefore(today);
@@ -409,6 +415,7 @@ class Order implements Synced {
     if (sessions.isNotEmpty) 'sessions': [for (final x in sessions) x.toJson()],
     if (followUpId != null) 'followUpId': followUpId,
     if (reminders.isNotEmpty) 'reminders': [for (final d in reminders) Day.toKey(d)],
+    if (mails.isNotEmpty) 'mails': [for (final m in mails) m.toJson()],
     if (clientId != null) 'clientId': clientId,
     'status': status.name,
     'items': [for (final i in items) i.toJson()],
@@ -437,6 +444,7 @@ class Order implements Synced {
       for (final x in (j['reminders'] is List ? j['reminders'] as List : const []))
         if (Day.parse('$x') != null) Day.parse('$x')!,
     ],
+    mails: [for (final m in j.maps('mails')) OrderMail.fromJson(m)],
     clientId: j.strOrNull('clientId'),
     status: OrderStatus.parse(j.strOrNull('status')),
     items: [for (final i in j.maps('items')) OrderItem.fromJson(i)],
@@ -513,4 +521,18 @@ class Task implements Synced {
     updatedAt: j.stamp('updatedAt'),
     deleted: j.flag('deleted'),
   );
+}
+
+/// Eine vorbereitete E-Mail zu einem Auftrag.
+class OrderMail {
+  OrderMail({required this.kind, required this.at});
+
+  /// „invoice“ oder „reminder“.
+  final String kind;
+  final DateTime at;
+
+  Map<String, dynamic> toJson() => {'kind': kind, 'at': Day.toKey(at)};
+
+  factory OrderMail.fromJson(Map<String, dynamic> j) =>
+      OrderMail(kind: j.str('kind', 'invoice'), at: Day.parse(j.strOrNull('at')) ?? Day.today());
 }

@@ -81,4 +81,6 @@ dependencies {
     // Belege scannen (MainActivity.kt): Dokumentenscanner von Google Play.
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
     implementation("com.google.android.gms:play-services-base:18.5.0")
+    // Rechnungen per E-Mail (MainActivity.kt): PDF über einen FileProvider übergeben.
+    implementation("androidx.core:core:1.13.1")
 }

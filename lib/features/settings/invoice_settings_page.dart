@@ -50,7 +50,11 @@ class _InvoiceSettingsPageState extends State<InvoiceSettingsPage> {
       ..totalTitle = v('total', i.totalTitle).trim()
       ..footerNote = v('footer', i.footerNote)
       ..qrMessage = v('qr', i.qrMessage).trim()
-      ..qrCreditorCustomName = v('custom', i.qrCreditorCustomName).trim();
+      ..qrCreditorCustomName = v('custom', i.qrCreditorCustomName).trim()
+      ..mailSubject = v('mailSubject', i.mailSubject).trim()
+      ..mailBody = v('mailBody', i.mailBody)
+      ..reminderSubject = v('reminderSubject', i.reminderSubject).trim()
+      ..reminderBody = v('reminderBody', i.reminderBody);
   }
 
   Future<void> _save() async {
@@ -85,7 +89,7 @@ class _InvoiceSettingsPageState extends State<InvoiceSettingsPage> {
       child: TextField(
         controller: _ctl(key, value),
         minLines: lines,
-        maxLines: lines == 1 ? 1 : 6,
+        maxLines: lines == 1 ? 1 : (lines < 6 ? 6 : lines + 3),
         keyboardType: type,
         decoration: InputDecoration(labelText: label, hintText: hint),
       ),
@@ -136,8 +140,36 @@ class _InvoiceSettingsPageState extends State<InvoiceSettingsPage> {
                     field('qr', tr('Mitteilung im QR-Zahlteil', 'Message in the QR payment part'), i.qrMessage),
                     Text(
                       tr(
-                        'Platzhalter: {rechnungsnummer}, {name}, {firma}, {kunde}, {datum}, {fällig}, {auftrag}',
-                        'Placeholders: {rechnungsnummer} (number), {name}, {firma} (company), {kunde} (client), {datum} (date), {fällig} (due), {auftrag} (order)',
+                        'Platzhalter: {rechnungsnummer}, {name}, {firma}, {kunde}, {datum}, {fällig}, {auftrag}, {betrag}',
+                        'Placeholders: {rechnungsnummer} (number), {name}, {firma} (company), {kunde} (client), {datum} (date), {fällig} (due), {auftrag} (order), {betrag} (amount)',
+                      ),
+                      style: TextStyle(color: c.muted, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              SectionCard(
+                title: tr('E-Mail', 'E-mail'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      tr(
+                        'Mit „Per E-Mail“ öffnet sich dein Standard-Mailprogramm mit diesem Text. Du prüfst ihn und sendest selbst.',
+                        '“By e-mail” opens your default mail app with this text. You check it and send it yourself.',
+                      ),
+                      style: TextStyle(color: c.muted, fontSize: 13),
+                    ),
+                    const SizedBox(height: 12),
+                    field('mailSubject', tr('Betreff Rechnung', 'Subject invoice'), i.mailSubject),
+                    field('mailBody', tr('Text Rechnung', 'Text invoice'), i.mailBody, lines: 6),
+                    field('reminderSubject', tr('Betreff Zahlungserinnerung', 'Subject reminder'), i.reminderSubject),
+                    field('reminderBody', tr('Text Zahlungserinnerung', 'Text reminder'), i.reminderBody, lines: 7),
+                    Text(
+                      tr(
+                        '{datum} ist das Rechnungsdatum, {fällig} die (neue) Zahlungsfrist, {betrag} der Rechnungsbetrag.',
+                        '{datum} is the invoice date, {fällig} the (new) due date, {betrag} the invoice amount.',
                       ),
                       style: TextStyle(color: c.muted, fontSize: 13),
                     ),

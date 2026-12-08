@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:conti/app/l10n.dart';
 import 'package:conti/core/conti_state.dart';
 import 'package:conti/core/dates.dart';
+import 'package:conti/app/mail.dart';
 import 'package:conti/core/invoice/invoice_pdf.dart';
 import 'package:conti/core/invoice/invoicing.dart';
 import 'package:conti/core/invoice/swiss_qr.dart';
@@ -155,6 +156,38 @@ void main() {
       expect(s.order('o')!.status, OrderStatus.paid);
       expect(s.balance('bank'), 30000);
       expect(s.openAmountOf('c'), 0);
+    });
+
+    test('E-Mail zur Rechnung und zur Zahlungserinnerung', () async {
+      await s.saveClient(s.client('c')!.copy()..email = 'erika@example.com');
+      await s.saveOrder(order());
+      final date = DateTime(2026, 11, 18);
+      final o = await Invoicing.issue(s, s.order('o')!, number: 'XY-2026-0001', date: date, due: DateTime(2026, 12, 18));
+      final m = Invoicing.mailDraft(s, o, reminder: false);
+      expect(m.to, 'erika@example.com');
+      expect(m.subject, 'Rechnung XY-2026-0001');
+      expect(m.body, contains('über CHF 300.00, zahlbar bis 18. Dezember 2026'));
+      expect(m.body, endsWith('Max Beispiel'));
+      expect(m.file!.path, s.dataPath('rechnungen/2026/XY-2026-0001.pdf'));
+      expect(m.fileName, 'Rechnung XY-2026-0001.pdf');
+
+      await Invoicing.reminder(s, s.order('o')!, date: DateTime(2026, 12, 20), due: DateTime(2026, 12, 30));
+      final r = Invoicing.mailDraft(s, s.order('o')!, reminder: true);
+      expect(r.subject, 'Zahlungserinnerung zur Rechnung XY-2026-0001');
+      expect(r.body, contains('vom 18. November 2026'));
+      expect(r.body, contains('bis 30. Dezember 2026'));
+      expect(r.file!.path, endsWith('XY-2026-0001-erinnerung-1.pdf'));
+      expect(r.file!.existsSync(), isTrue);
+
+      await Invoicing.noteMail(s, s.order('o')!, reminder: true);
+      final t = ContiState(dir.path);
+      await t.load();
+      expect(t.order('o')!.mails.single.kind, 'reminder');
+
+      // mailto: Leerzeichen als %20, Zeilenumbrüche als %0D%0A, @ lesbar.
+      final u = Mailer.mailtoUri(m).toString();
+      expect(u, startsWith('mailto:erika@example.com?subject=Rechnung%20XY-2026-0001&body=Guten%20Tag%0D%0A'));
+      expect(u, isNot(contains('+')));
     });
 
     test('lange Rechnung: Zahlteil auf eigener Seite, mit QR-IBAN und Referenz', () async {

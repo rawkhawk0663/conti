@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ordner, aus denen Conti Dateien an andere Apps gibt (Anhang für E-Mails). -->
+<paths>
+    <cache-path name="mail" path="mail/" />
+</paths>

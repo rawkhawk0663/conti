@@ -153,7 +153,18 @@ class InvoiceSettings {
     this.qrMessage = 'Rechnung {rechnungsnummer}',
     this.qrCreditorName = 'owner',
     this.qrCreditorCustomName = '',
+    this.mailSubject = defaultMailSubject,
+    this.mailBody = defaultMailBody,
+    this.reminderSubject = defaultReminderSubject,
+    this.reminderBody = defaultReminderBody,
   });
+
+  static const defaultMailSubject = 'Rechnung {rechnungsnummer}';
+  static const defaultMailBody =
+      'Guten Tag\n\nIm Anhang erhalten Sie die Rechnung {rechnungsnummer} über CHF {betrag}, zahlbar bis {fällig}.\n\nVielen Dank und freundliche Grüsse\n{name}';
+  static const defaultReminderSubject = 'Zahlungserinnerung zur Rechnung {rechnungsnummer}';
+  static const defaultReminderBody =
+      'Guten Tag\n\nDie Rechnung {rechnungsnummer} vom {datum} über CHF {betrag} ist noch offen. Im Anhang finden Sie eine Zahlungserinnerung. Vielen Dank für die Zahlung bis {fällig}.\n\nHaben Sie inzwischen bezahlt, ist diese Nachricht hinfällig.\n\nFreundliche Grüsse\n{name}';
 
   String invoicePrefix;
   String orderPrefix;
@@ -170,6 +181,12 @@ class InvoiceSettings {
   String qrCreditorName;
   String qrCreditorCustomName;
 
+  /// E-Mail beim Senden einer Rechnung bzw. Zahlungserinnerung (Betreff und Text).
+  String mailSubject;
+  String mailBody;
+  String reminderSubject;
+  String reminderBody;
+
   Map<String, dynamic> toJson() => {
     'invoicePrefix': invoicePrefix,
     'orderPrefix': orderPrefix,
@@ -183,6 +200,10 @@ class InvoiceSettings {
     'qrMessage': qrMessage,
     'qrCreditorName': qrCreditorName,
     'qrCreditorCustomName': qrCreditorCustomName,
+    'mailSubject': mailSubject,
+    'mailBody': mailBody,
+    'reminderSubject': reminderSubject,
+    'reminderBody': reminderBody,
   };
 
   factory InvoiceSettings.fromJson(Map<String, dynamic> j) {
@@ -200,6 +221,10 @@ class InvoiceSettings {
       qrMessage: j.str('qrMessage', d.qrMessage),
       qrCreditorName: j.str('qrCreditorName', d.qrCreditorName),
       qrCreditorCustomName: j.str('qrCreditorCustomName'),
+      mailSubject: j.str('mailSubject', d.mailSubject),
+      mailBody: j.str('mailBody', d.mailBody),
+      reminderSubject: j.str('reminderSubject', d.reminderSubject),
+      reminderBody: j.str('reminderBody', d.reminderBody),
     );
   }
 }

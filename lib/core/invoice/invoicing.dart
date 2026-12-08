@@ -85,13 +85,49 @@ class Invoicing {
     return o;
   }
 
+  /// Datei der [n]-ten Zahlungserinnerung (relativ zum Datenordner).
+  static String reminderFile(Order o, int n, {DateTime? fallbackDate}) =>
+      'rechnungen/${(o.invoicedAt ?? fallbackDate ?? Day.today()).year}/${_safe(o.invoiceNumber)}-erinnerung-$n.pdf';
+
+  /// E-Mail zu einer Rechnung oder der letzten Zahlungserinnerung: Empfänger,
+  /// Betreff, Text (aus den Vorlagen) und das PDF (Pfad, null wenn es fehlt).
+  static MailDraft mailDraft(ContiState s, Order o, {required bool reminder}) {
+    final inv = s.business.invoice;
+    final d = InvoiceData(
+      business: s.business,
+      order: o,
+      client: s.client(o.clientId),
+      number: o.invoiceNumber,
+      date: o.invoicedAt ?? Day.today(),
+      due: o.dueDate ?? Day.today(),
+    );
+    final rel = reminder && o.reminders.isNotEmpty ? reminderFile(o, o.reminders.length) : o.invoiceFile;
+    final file = rel.isEmpty ? null : File(s.dataPath(rel));
+    return MailDraft(
+      to: s.client(o.clientId)?.email.trim() ?? '',
+      subject: d.fill(reminder ? inv.reminderSubject : inv.mailSubject),
+      body: d.fill(reminder ? inv.reminderBody : inv.mailBody),
+      file: file != null && file.existsSync() ? file : null,
+      fileName: reminder
+          ? '${tr('Zahlungserinnerung', 'Payment reminder')} ${o.invoiceNumber}.pdf'
+          : '${tr('Rechnung', 'Invoice')} ${o.invoiceNumber}.pdf',
+    );
+  }
+
+  /// Vermerken, dass eine E-Mail vorbereitet wurde.
+  static Future<void> noteMail(ContiState s, Order order, {required bool reminder}) async {
+    final o = (s.order(order.id) ?? order).copy();
+    o.mails = [...o.mails, OrderMail(kind: reminder ? 'reminder' : 'invoice', at: Day.today())];
+    await s.saveOrder(o);
+  }
+
   /// Zahlungserinnerung als PDF (wird ebenfalls aufbewahrt). Gibt den Pfad zurück.
   static Future<String> reminder(ContiState s, Order order, {required DateTime date, required DateTime due}) async {
     final o = order.copy();
     final bytes = await buildInvoicePdf(
       data(s, o, number: o.invoiceNumber, date: date, due: due, reminderOf: o.invoicedAt ?? date),
     );
-    final rel = 'rechnungen/${(o.invoicedAt ?? date).year}/${_safe(o.invoiceNumber)}-erinnerung-${o.reminders.length + 1}.pdf';
+    final rel = reminderFile(o, o.reminders.length + 1, fallbackDate: date);
     await s.store.putFile(rel, bytes);
     o
       ..reminders = [...o.reminders, date]
@@ -172,4 +208,19 @@ class Invoicing {
   }
 
   static String _safe(String s) => s.replaceAll(RegExp(r'[\\/:*?"<>|]'), '-');
+}
+
+/// Eine vorbereitete E-Mail.
+class MailDraft {
+  MailDraft({required this.to, required this.subject, required this.body, required this.file, required this.fileName});
+
+  final String to;
+  final String subject;
+  final String body;
+
+  /// Anhang (null, wenn das PDF fehlt).
+  final File? file;
+
+  /// Name des Anhangs für die Kundschaft.
+  final String fileName;
 }

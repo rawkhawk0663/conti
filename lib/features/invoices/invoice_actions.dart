@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../app/error_log.dart';
 import '../../app/files.dart';
 import '../../app/l10n.dart';
+import '../../app/mail.dart';
 import '../../app/theme.dart';
 import '../../core/conti_state.dart';
 import '../../core/dates.dart';
@@ -155,7 +156,7 @@ Future<Order?> issueInvoiceFlow(BuildContext context, Order order) async {
   if (ok != true || !context.mounted) return null;
   try {
     final o = await Invoicing.issue(s, fresh, number: number.text.trim(), date: date, due: due, withQr: withQr);
-    if (context.mounted) await openFile(context, s.dataPath(o.invoiceFile));
+    if (context.mounted) await _afterCreate(context, o, reminder: false, path: s.dataPath(o.invoiceFile));
     return o;
   } catch (e, st) {
     ErrorLog.record(e, st, where: 'Rechnung erstellen');
@@ -276,12 +277,82 @@ Future<void> reminderFlow(BuildContext context, Order order) async {
   final today = Day.today();
   try {
     final path = await Invoicing.reminder(s, s.order(order.id) ?? order, date: today, due: today.add(const Duration(days: 10)));
-    if (context.mounted) await openFile(context, path);
+    if (context.mounted) await _afterCreate(context, s.order(order.id) ?? order, reminder: true, path: path);
   } catch (e, st) {
     ErrorLog.record(e, st, where: 'Zahlungserinnerung');
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Das ging nicht: $e', 'That didn’t work: $e'))));
     }
+  }
+}
+
+/// Nach dem Erstellen: gleich per E-Mail senden oder das PDF ansehen.
+Future<void> _afterCreate(BuildContext context, Order o, {required bool reminder, required String path}) async {
+  final s = ContiScope.read(context);
+  final email = s.client(o.clientId)?.email.trim() ?? '';
+  final choice = await showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(reminder ? tr('Zahlungserinnerung erstellt', 'Reminder created') : tr('Rechnung erstellt', 'Invoice created')),
+      content: Text(
+        email.isEmpty
+            ? tr(
+                'Für diese Kundschaft ist keine E-Mail-Adresse gespeichert. Du kannst sie im Mailprogramm eintragen.',
+                'No e-mail address is saved for this client. You can enter it in your mail app.',
+              )
+            : tr('Per E-Mail an $email senden?', 'Send by e-mail to $email?'),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Schliessen', 'Close'))),
+        TextButton(onPressed: () => Navigator.pop(context, 'open'), child: Text(tr('PDF ansehen', 'View PDF'))),
+        FilledButton.icon(
+          onPressed: () => Navigator.pop(context, 'mail'),
+          icon: const Icon(Icons.mail_outline),
+          label: Text(tr('Per E-Mail senden', 'Send by e-mail')),
+        ),
+      ],
+    ),
+  );
+  if (!context.mounted) return;
+  if (choice == 'open') {
+    await openFile(context, path);
+  } else if (choice == 'mail') {
+    await mailFlow(context, s.order(o.id) ?? o, reminder: reminder);
+  }
+}
+
+/// Rechnung oder letzte Zahlungserinnerung im Standard-Mailprogramm vorbereiten.
+Future<void> mailFlow(BuildContext context, Order order, {required bool reminder}) async {
+  final s = ContiScope.read(context);
+  final o = s.order(order.id) ?? order;
+  final draft = Invoicing.mailDraft(s, o, reminder: reminder);
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final outcome = await Mailer.compose(draft);
+    await Invoicing.noteMail(s, o, reminder: reminder);
+    if (!context.mounted) return;
+    if (outcome == MailOutcome.withAttachment) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(outcome == MailOutcome.attachByHand ? tr('PDF noch anhängen', 'Attach the PDF') : tr('Kein Mailprogramm gefunden', 'No mail app found')),
+        content: Text(
+          outcome == MailOutcome.attachByHand
+              ? tr(
+                  'Dein Mailprogramm ist mit Empfänger, Betreff und Text offen. Das PDF liegt im Explorer markiert bereit: Zieh es in die E-Mail. Der Text ist zusätzlich in der Zwischenablage, falls er fehlt (Strg+V).',
+                  'Your mail app is open with recipient, subject and text. The PDF is selected in Explorer: drag it into the e-mail. The text is also on the clipboard in case it is missing (Ctrl+V).',
+                )
+              : tr(
+                  'Windows hat kein Standard-Mailprogramm geöffnet. Der Text ist in der Zwischenablage (Strg+V), das PDF liegt im Explorer bereit. Tipp: In Proton Mail unter Einstellungen „Als Standard-Mailprogramm festlegen“.',
+                  'Windows did not open a default mail app. The text is on the clipboard (Ctrl+V), the PDF is ready in Explorer. Tip: in Proton Mail, set it as the default mail app in its settings.',
+                ),
+        ),
+        actions: [FilledButton(onPressed: () => Navigator.pop(context), child: Text(tr('OK', 'OK')))],
+      ),
+    );
+  } catch (e, st) {
+    ErrorLog.record(e, st, where: 'E-Mail vorbereiten');
+    messenger.showSnackBar(SnackBar(content: Text(tr('Die E-Mail liess sich nicht vorbereiten: $e', 'The e-mail could not be prepared: $e'))));
   }
 }
 
@@ -344,6 +415,8 @@ class InvoiceCard extends StatelessWidget {
                           if (o.dueDate != null && !paid) tr('zahlbar bis ${Day.short(o.dueDate!)}', 'payable by ${Day.short(o.dueDate!)}'),
                           if (paid && o.paidAt != null) tr('bezahlt am ${Day.short(o.paidAt!)}', 'paid on ${Day.short(o.paidAt!)}'),
                           if (o.reminders.isNotEmpty) tr('${o.reminders.length} × erinnert', '${o.reminders.length} reminder(s)'),
+                          if (o.mails.isNotEmpty)
+                            tr('E-Mail vorbereitet ${Day.short(o.mails.last.at)}', 'e-mail prepared ${Day.short(o.mails.last.at)}'),
                         ].join(' · '),
                         style: TextStyle(color: overdue ? c.minus : c.muted),
                       ),
@@ -366,6 +439,18 @@ class InvoiceCard extends StatelessWidget {
               children: [
                 if (hasFile) OutlinedButton.icon(onPressed: () => openFile(context, path), icon: const Icon(Icons.picture_as_pdf_outlined), label: Text(tr('Öffnen', 'Open'))),
                 if (hasFile)
+                  OutlinedButton.icon(
+                    onPressed: () => mailFlow(context, o, reminder: false),
+                    icon: const Icon(Icons.mail_outline),
+                    label: Text(tr('Per E-Mail', 'By e-mail')),
+                  ),
+                if (o.reminders.isNotEmpty && !paid)
+                  OutlinedButton.icon(
+                    onPressed: () => mailFlow(context, o, reminder: true),
+                    icon: const Icon(Icons.forward_to_inbox_outlined),
+                    label: Text(tr('Erinnerung per E-Mail', 'Reminder by e-mail')),
+                  ),
+                if (hasFile)
                   Builder(
                     builder: (bctx) => OutlinedButton.icon(
                       onPressed: () => shareFile(
@@ -375,7 +460,7 @@ class InvoiceCard extends StatelessWidget {
                         text: tr('Rechnung ${o.invoiceNumber} über CHF ${Money.format(o.total)}', 'Invoice ${o.invoiceNumber} for CHF ${Money.format(o.total)}'),
                       ),
                       icon: const Icon(Icons.share_outlined),
-                      label: Text(tr('Senden', 'Send')),
+                      label: Text(tr('Teilen', 'Share')),
                     ),
                   ),
                 if (hasFile && isDesktop) OutlinedButton.icon(onPressed: () => saveCopy(context, path), icon: const Icon(Icons.save_alt), label: Text(tr('Speichern unter …', 'Save as …'))),

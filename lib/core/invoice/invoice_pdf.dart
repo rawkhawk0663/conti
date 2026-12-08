@@ -77,7 +77,8 @@ class InvoiceData {
         .replaceAll('{faellig}', Day.long(due))
         .replaceAll('{fällig}', Day.long(due))
         .replaceAll('{kunde}', client?.displayName ?? '')
-        .replaceAll('{auftrag}', order.number);
+        .replaceAll('{auftrag}', order.number)
+        .replaceAll('{betrag}', Money.format(order.total));
   }
 
   /// Wer im QR-Zahlteil als Empfänger steht.

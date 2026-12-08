@@ -29,11 +29,13 @@ class ClosingCsv {
   static String _line(List<String> cells) => cells.map(_cell).join(';');
 
   /// Eine Zeile pro Buchung bzw. pro Teil einer aufgeteilten Buchung.
-  static String entries(ContiState s, int year) {
+  /// [receiptNumbers]: Belegnummer in der Jahresmappe pro Buchung (ID → „B007“).
+  static String entries(ContiState s, int year, {Map<String, String> receiptNumbers = const {}}) {
     final rows = <String>[
       _line([
         tr('Datum', 'Date'),
-        tr('Beleg-Nr.', 'Ref. no.'),
+        tr('Beleg in der Mappe', 'Receipt in folder'),
+        tr('Eigene Belegnummer', 'Own ref. no.'),
         tr('Text', 'Text'),
         tr('Art', 'Type'),
         tr('Kategorie', 'Category'),
@@ -70,6 +72,7 @@ class ClosingCsv {
         rows.add(
           _line([
             Day.short(e.date),
+            receiptNumbers[e.id] ?? '',
             e.number,
             e.text,
             kind,

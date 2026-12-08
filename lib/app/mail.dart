@@ -50,8 +50,11 @@ class Mailer {
     return Uri.parse('mailto:${Uri.encodeComponent(d.to).replaceAll('%40', '@')}?subject=${enc(d.subject)}&body=${enc(d.body)}');
   }
 
-  static Future<MailOutcome> compose(MailDraft d) async {
+  /// Bereitet die E-Mail vor. [onAttachment] bekommt die Kopie des PDFs
+  /// (für das Kärtchen zum Hineinziehen am Computer).
+  static Future<MailOutcome> compose(MailDraft d, {void Function(File file)? onAttachment}) async {
     final file = await _copy(d);
+    if (file != null) onAttachment?.call(file);
     if (Platform.isAndroid) {
       final ok = await _channel.invokeMethod<bool>('compose', {
         'to': d.to,
@@ -69,8 +72,23 @@ class Mailer {
     } catch (_) {
       opened = false;
     }
-    if (file != null) await reveal(file.path);
+    // Unter Windows zieht man das PDF aus dem Kärtchen in Conti; sonst im Dateimanager zeigen.
+    if (file != null && !Platform.isWindows) await reveal(file.path);
     return opened ? MailOutcome.attachByHand : MailOutcome.noMailApp;
+  }
+
+  static const _drag = MethodChannel('conti/drag');
+
+  /// Kann man Dateien aus Conti in andere Programme ziehen? (Windows)
+  static bool get canDragOut => Platform.isWindows;
+
+  /// Ziehen einer Datei starten (solange die Maustaste gedrückt ist).
+  static Future<bool> dragOut(String path) async {
+    try {
+      return await _drag.invokeMethod<bool>('dragFile', path) ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Datei im Explorer (bzw. Dateimanager) zeigen.

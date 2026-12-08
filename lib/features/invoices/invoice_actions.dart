@@ -6,6 +6,7 @@ import '../../app/error_log.dart';
 import '../../app/files.dart';
 import '../../app/l10n.dart';
 import '../../app/mail.dart';
+import '../../widgets/file_drag_card.dart';
 import '../../app/theme.dart';
 import '../../core/conti_state.dart';
 import '../../core/dates.dart';
@@ -328,7 +329,8 @@ Future<void> mailFlow(BuildContext context, Order order, {required bool reminder
   final draft = Invoicing.mailDraft(s, o, reminder: reminder);
   final messenger = ScaffoldMessenger.of(context);
   try {
-    final outcome = await Mailer.compose(draft);
+    File? attachment;
+    final outcome = await Mailer.compose(draft, onAttachment: (f) => attachment = f);
     await Invoicing.noteMail(s, o, reminder: reminder);
     if (!context.mounted) return;
     if (outcome == MailOutcome.withAttachment) return;
@@ -336,16 +338,26 @@ Future<void> mailFlow(BuildContext context, Order order, {required bool reminder
       context: context,
       builder: (context) => AlertDialog(
         title: Text(outcome == MailOutcome.attachByHand ? tr('PDF noch anhängen', 'Attach the PDF') : tr('Kein Mailprogramm gefunden', 'No mail app found')),
-        content: Text(
-          outcome == MailOutcome.attachByHand
-              ? tr(
-                  'Dein Mailprogramm ist mit Empfänger, Betreff und Text offen. Das PDF liegt im Explorer markiert bereit: Zieh es in die E-Mail. Der Text ist zusätzlich in der Zwischenablage, falls er fehlt (Strg+V).',
-                  'Your mail app is open with recipient, subject and text. The PDF is selected in Explorer: drag it into the e-mail. The text is also on the clipboard in case it is missing (Ctrl+V).',
-                )
-              : tr(
-                  'Windows hat kein Standard-Mailprogramm geöffnet. Der Text ist in der Zwischenablage (Strg+V), das PDF liegt im Explorer bereit. Tipp: Lege dein Mailprogramm in Windows unter Einstellungen → Apps → Standard-Apps fest (für „MAILTO“).',
-                  'Windows did not open a default mail app. The text is on the clipboard (Ctrl+V), the PDF is ready in Explorer. Tip: set your mail app in Windows under Settings → Apps → Default apps (for “MAILTO”).',
-                ),
+        content: SizedBox(
+          width: 460,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                outcome == MailOutcome.attachByHand
+                    ? tr(
+                        'Dein Mailprogramm ist mit Empfänger, Betreff und Text offen. Zieh das PDF unten mit der Maus in die E-Mail. Der Text ist zusätzlich in der Zwischenablage, falls er fehlt (Strg+V).',
+                        'Your mail app is open with recipient, subject and text. Drag the PDF below into the e-mail. The text is also on the clipboard in case it is missing (Ctrl+V).',
+                      )
+                    : tr(
+                        'Windows hat kein Standard-Mailprogramm geöffnet. Der Text ist in der Zwischenablage (Strg+V). Tipp: Lege dein Mailprogramm in Windows unter Einstellungen → Apps → Standard-Apps fest (für „MAILTO“).',
+                        'Windows did not open a default mail app. The text is on the clipboard (Ctrl+V). Tip: set your mail app in Windows under Settings → Apps → Default apps (for “MAILTO”).',
+                      ),
+              ),
+              if (attachment != null) ...[const SizedBox(height: 16), FileDragCard(file: attachment!)],
+            ],
+          ),
         ),
         actions: [FilledButton(onPressed: () => Navigator.pop(context), child: Text(tr('OK', 'OK')))],
       ),

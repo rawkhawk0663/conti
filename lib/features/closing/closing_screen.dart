@@ -137,6 +137,11 @@ class _ClosingScreenState extends State<ClosingScreen> {
                 onPressed: _busy ? null : () => _run(() => createClosingPdf(context, r.year)),
               ),
               OutlinedButton.icon(
+                onPressed: _busy ? null : () => _run(() => exportYearFolder(context, r.year)),
+                icon: const Icon(Icons.folder_zip_outlined),
+                label: Text(tr('Jahresmappe (ZIP)', 'Year folder (ZIP)')),
+              ),
+              OutlinedButton.icon(
                 onPressed: _busy ? null : () => _run(() => exportClosingCsv(context, r.year)),
                 icon: const Icon(Icons.table_chart_outlined),
                 label: Text(tr('Tabelle (CSV)', 'Table (CSV)')),

@@ -45,7 +45,7 @@ Datenordner `<ApplicationSupport>/Daten` (Windows `%APPDATA%\Conti\Conti\Daten`)
 ```
 conti.json                Markierung (Format conti-daten v1)
 geschaeft.json            Mein Geschäft (Format conti-geschaeft v1, jüngste Fassung gewinnt als Ganzes)
-konten.json, kategorien.json, kunden.json, produkte.json, auftraege.json, aufgaben.json, auftragsarten.json, anlagen.json, abschluesse.json   ({format, version, items})
+konten.json, kategorien.json, kunden.json, produkte.json, auftraege.json, aufgaben.json, auftragsarten.json, anlagen.json, abschluesse.json, budgets.json   ({format, version, items})
 buchungen/<jahr>.json     Buchungen eines Jahres (conti-buchungen v1). Beim Verschieben in ein anderes Jahr beide Jahre speichern (`saveEntry(previousYear:)`), beim Laden gewinnt die jüngere Fassung.
 belege/<jahr>/<id>.<endung>   Belege
 rechnungen/<jahr>/<nummer>.pdf   gestellte Rechnungen und Zahlungserinnerungen (nie verändert)
@@ -97,6 +97,11 @@ Geschrieben wird immer über eine Zwischendatei (`JsonFile`).
 - **Kantone** (`canton_forms.dart`): Luzern Formular S2 (S200, S204, S206/S208, S211–S214, S219, S220, S222, S230, S236–S238, S239, S240), S3 (S300–S302, S308, S309, S312 → Ziffer 430, S341, Bank-/Postkonten „G1“ ins Wertschriftenverzeichnis), Privat (S320, S322, S323, S328, S330, S331), Einkommen → Ziffer 110 (Haupterwerb) bzw. 114 (Nebenerwerb, `Business.mainOccupation`). Nummern aus der Wegleitung 2026; die Rückseite von S2 (S221–S246) steht dort nicht vollständig, darum der Hinweis zum Prüfen. Andere Kantone: nur die allgemeine Aufstellung.
 - Seite `features/closing/closing_screen.dart` (aus Einstellungen und der Karte „Steuern und Abschluss“ auf der Startseite). Die Karte zeigt die Rücklage für Steuern/AHV (`Business.taxReservePercent`, Standard 25 %) und im ersten Halbjahr den offenen Abschluss des Vorjahres.
 
+## Budget
+- Pro Jahr (`budgets.json`, `Budget`, ID `budget-<jahr>`, Zeilen `BudgetLine`: Kategorie, Betrag pro Jahr oder pro Monat). Einnahmen-Kategorie = Ziel, Ausgaben-Kategorie = Rahmen; eine Oberkategorie zählt mit ihren Unterkategorien. Privatbezüge/-einlagen und „nicht in Auswertungen“ zählen nicht.
+- Rechnung `lib/core/budget/budget_report.dart` (`BudgetReport.compute`, getestet in `test/budget_test.dart`): bisher, erwartet bis heute (Anteil des Jahres), Hochrechnung (erst ab einem Monat), Ampel `BudgetState` (Einnahmen: ≥ 90 % des erwarteten Stands gut, ≥ 75 % knapp; Ausgaben: ≤ erwartet gut, ≤ 115 % knapp, über dem Jahresrahmen überschritten).
+- Seite `features/budget/budget_screen.dart` (Karte „Budget“ auf der Startseite, Einstellungen → Budget): Zeilen mit Balken und Strich für „heute“, „Aus dem Vorjahr übernehmen“ (dessen Budget, sonst die Vorjahreszahlen pro Oberkategorie, aufgerundet auf CHF 50), Kontextmenü mit Löschen und Rückgängig.
+
 ## Import aus der früheren App
 `lib/core/import/legacy_import.dart`. Die Datei hat `entries`, `clients`, `products`, `orders`, `tasks`, `company`, `invoiceSettings`, `taskSettings`. Beträge dort in Franken (`double`), `expenseItems` mit einem Eintrag = Unterkategorie, mit mehreren = Aufteilung. Die alte App kennt keine Konten: Beim Import wählt man eines. Belege stehen nur als `storedFileName` (z. B. `2026/…pdf`) drin, die Dateien sucht der Import im gewählten Ordner (direkt oder nach Dateiname). Logo und Unterschrift sind Daten-URLs (SVG). Platzhalter `{deinName}` → `{name}`, `{invoiceNumber}` → `{rechnungsnummer}`. Strasse und Hausnummer werden getrennt (`splitStreet`).
 
@@ -105,13 +110,14 @@ Geschrieben wird immer über eine Zwischendatei (`JsonFile`).
 lib/
   app/        l10n, Theme (ContiColors), Updater, Fehlerprotokoll, Version
   core/       money, dates, swiss (IBAN, Kantone), device_settings, backup, conti_state (ContiScope)
-    model/    synced (mergeById), entry, account, category, business, crm (Client, Product, Order, Task), closing (Abschluss, Anlagen)
+    model/    synced (mergeById), entry, account, category, business, crm (Client, Product, Order, Task), closing (Abschluss, Anlagen), budget
     store/    json_file, data_store
     import/   legacy_import
     sync/     cloud_auth, dropbox_api, sync_engine, sync_controller
     invoice/  swiss_qr, invoice_pdf, invoicing
-    closing/  depreciation, year_report, canton_forms, closing_pdf, closing_csv
-  features/   shell, overview, entries, clients, orders, invoices, closing, products, tasks, settings, import, setup, sync
+    closing/  depreciation, year_report, canton_forms, closing_pdf, closing_csv, year_folder
+    budget/   budget_report
+  features/   shell, overview, entries, clients, orders, invoices, closing, budget, products, tasks, settings, import, setup, sync
   widgets/    visuals
 ```
 

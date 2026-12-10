@@ -6,6 +6,7 @@ import '../../app/version.dart';
 import '../../core/conti_state.dart';
 import '../../core/sync/sync_controller.dart';
 import '../sync/sync_page.dart';
+import '../budget/budget_screen.dart';
 import '../closing/closing_screen.dart';
 import 'about_page.dart';
 import 'accounts_page.dart';
@@ -71,6 +72,13 @@ class SettingsScreen extends StatelessWidget {
                       tr('Kategorien', 'Categories'),
                       tr('${s.categories.length} Kategorien', '${s.categories.length} categories'),
                       const CategoriesPage(),
+                    ),
+                    tile(
+                      Icons.savings_outlined,
+                      c.mint,
+                      tr('Budget', 'Budget'),
+                      tr('Ziele für Einnahmen, Rahmen für Ausgaben', 'Income targets, expense limits'),
+                      const BudgetScreen(),
                     ),
                     tile(
                       Icons.fact_check_outlined,

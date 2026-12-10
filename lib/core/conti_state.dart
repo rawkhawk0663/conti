@@ -5,11 +5,13 @@ import 'package:path/path.dart' as p;
 
 import '../app/error_log.dart';
 import '../app/l10n.dart';
+import 'budget/budget_report.dart';
 import 'closing/depreciation.dart';
 import 'closing/year_report.dart';
 import 'dates.dart';
 import 'device_settings.dart';
 import 'model/account.dart';
+import 'model/budget.dart';
 import 'model/business.dart';
 import 'model/category.dart';
 import 'model/closing.dart';
@@ -42,6 +44,7 @@ class ContiState extends ChangeNotifier {
   List<OrderKind> _orderKinds = [];
   List<Asset> _assets = [];
   List<YearClosing> _closings = [];
+  List<Budget> _budgets = [];
   bool dataInitialized = false;
 
   /// Wird nach jeder eigenen Änderung aufgerufen (der Abgleich startet dann bald).
@@ -75,6 +78,7 @@ class ContiState extends ChangeNotifier {
     _orderKinds = s.orderKinds;
     _assets = s.assets;
     _closings = s.closings;
+    _budgets = s.budgets;
     dataInitialized = s.initialized;
     if (dataInitialized) {
       await ensureOrderKinds(notify: false);
@@ -373,6 +377,22 @@ class ContiState extends ChangeNotifier {
     }
   }
 
+  // ---------- Budget ----------
+
+  /// Budget eines Jahres (leer, falls es noch keines gibt).
+  Budget budgetOf(int year) => _budgets.where((b) => b.year == year && !b.deleted).firstOrNull ?? Budget(year: year);
+
+  BudgetReport budgetReportOf(int year) =>
+      BudgetReport.compute(budget: budgetOf(year), entries: entries, categories: categories, today: Day.today());
+
+  Future<void> saveBudget(Budget b) async {
+    b.touch();
+    _budgets.removeWhere((x) => x.id == b.id);
+    _budgets.add(b);
+    _budgets = await store.saveBudgets(_budgets);
+    _changed();
+  }
+
   // ---------- Ändern ----------
 
   /// Buchung neu anlegen oder ändern.
@@ -534,6 +554,7 @@ class ContiState extends ChangeNotifier {
     List<OrderKind> orderKinds = const [],
     List<Asset> assets = const [],
     List<YearClosing> closings = const [],
+    List<Budget> budgets = const [],
     Business? business,
   }) async {
     if (entries.isNotEmpty) {
@@ -549,6 +570,7 @@ class ContiState extends ChangeNotifier {
     if (orderKinds.isNotEmpty) _orderKinds = await store.saveOrderKinds(mergeById(_orderKinds, orderKinds));
     if (assets.isNotEmpty) _assets = await store.saveAssets(mergeById(_assets, assets));
     if (closings.isNotEmpty) _closings = await store.saveClosings(mergeById(_closings, closings));
+    if (budgets.isNotEmpty) _budgets = await store.saveBudgets(mergeById(_budgets, budgets));
     if (orders.isNotEmpty) {
       await ensureOrderKinds(notify: false);
       await _migrateOrderKinds();

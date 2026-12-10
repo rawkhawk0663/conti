@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../model/account.dart';
+import '../model/budget.dart';
 import '../model/business.dart';
 import '../model/category.dart';
 import '../model/closing.dart';
@@ -26,6 +27,7 @@ class DataSnapshot {
     required this.orderKinds,
     required this.assets,
     required this.closings,
+    required this.budgets,
     required this.initialized,
   });
 
@@ -40,6 +42,7 @@ class DataSnapshot {
   List<OrderKind> orderKinds;
   List<Asset> assets;
   List<YearClosing> closings;
+  List<Budget> budgets;
 
   /// Gibt es die Markierungsdatei (der Ordner wurde schon einmal eingerichtet)?
   bool initialized;
@@ -61,6 +64,7 @@ class DataSnapshot {
 /// auftraege.json, aufgaben.json, auftragsarten.json
 /// anlagen.json            Anlagen ohne Buchung (Abschreibungen)
 /// abschluesse.json        Jahresabschlüsse (ein Eintrag pro Jahr)
+/// budgets.json            Budgets (ein Eintrag pro Jahr)
 /// buchungen/<jahr>.json   Buchungen eines Jahres
 /// belege/<jahr>/<id>.<endung>   Belege (werden nie verändert)
 /// bilder/                 Logo, Unterschrift
@@ -107,6 +111,7 @@ class DataStore {
       orderKinds: await _loadList('auftragsarten.json', OrderKind.fromJson),
       assets: await _loadList('anlagen.json', Asset.fromJson),
       closings: await _loadList('abschluesse.json', YearClosing.fromJson),
+      budgets: await _loadList('budgets.json', Budget.fromJson),
       initialized: initialized,
     );
   }
@@ -166,6 +171,7 @@ class DataStore {
   Future<List<OrderKind>> saveOrderKinds(List<OrderKind> x) =>
       saveList('auftragsarten.json', 'conti-auftragsarten', x, OrderKind.fromJson);
   Future<List<Asset>> saveAssets(List<Asset> x) => saveList('anlagen.json', 'conti-anlagen', x, Asset.fromJson);
+  Future<List<Budget>> saveBudgets(List<Budget> x) => saveList('budgets.json', 'conti-budgets', x, Budget.fromJson);
   Future<List<YearClosing>> saveClosings(List<YearClosing> x) =>
       saveList('abschluesse.json', 'conti-abschluesse', x, YearClosing.fromJson);
 

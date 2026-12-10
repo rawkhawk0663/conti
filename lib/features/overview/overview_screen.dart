@@ -15,6 +15,8 @@ import '../orders/order_widgets.dart';
 import '../../core/model/crm.dart';
 import '../tasks/tasks.dart';
 import '../closing/closing_screen.dart';
+import '../budget/budget_screen.dart';
+import '../../core/budget/budget_report.dart';
 
 /// Startseite: Gewinn des Jahres, Konten, Monate, letzte Buchungen.
 class OverviewScreen extends StatefulWidget {
@@ -52,6 +54,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
       const _TasksCard(),
       const _InvoicesCard(),
       _ClosingCard(year: year),
+      _BudgetCard(year: year),
     ];
 
     return Scaffold(
@@ -91,7 +94,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
               itemCount: cards.length,
               separatorBuilder: (_, _) => const SizedBox(height: 14),
               // Handy: Aufgaben gleich nach dem Gewinn.
-              itemBuilder: (_, i) => cards[const [0, 7, 6, 5, 1, 2, 3, 4][i]],
+              itemBuilder: (_, i) => cards[const [0, 8, 7, 6, 5, 1, 2, 3, 4][i]],
             );
           }
           // Zwei Spalten: links die Zahlen, rechts Konten und Letzte Buchungen.
@@ -105,6 +108,8 @@ class _OverviewScreenState extends State<OverviewScreen> {
                   child: Column(
                     children: [
                       cards[0],
+                      const SizedBox(height: 14),
+                      cards[8],
                       const SizedBox(height: 14),
                       cards[7],
                       const SizedBox(height: 14),
@@ -703,5 +708,91 @@ class _ClosingCard extends StatelessWidget {
       ),
     );
     if (ok == true) await s.saveBusiness(s.business.copy()..taxReservePercent = v.round());
+  }
+}
+
+/// Budget: geplanter Gewinn, Hochrechnung und die Zeilen, die Aufmerksamkeit brauchen.
+class _BudgetCard extends StatelessWidget {
+  const _BudgetCard({required this.year});
+  final int year;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ContiScope.of(context);
+    final c = context.conti;
+    final r = s.budgetReportOf(year);
+    if (r.rows.isEmpty) {
+      return SectionCard(
+        title: tr('Budget $year', 'Budget $year'),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                tr('Noch kein Budget. Leg Ziele und Rahmen fest, dann siehst du hier, ob du im Plan bist.', 'No budget yet. Set targets and limits to see here whether you are on track.'),
+                style: TextStyle(color: c.muted),
+              ),
+            ),
+            TextButton(onPressed: () => openBudgetScreen(context, year: year), child: Text(tr('Anlegen', 'Create'))),
+          ],
+        ),
+      );
+    }
+    // Zuerst, was nicht im Plan ist.
+    final rank = {BudgetState.off: 0, BudgetState.tight: 1, BudgetState.good: 2, BudgetState.open: 3};
+    final rows = [...r.rows]..sort((a, b) => rank[a.state]!.compareTo(rank[b.state]!));
+    return SectionCard(
+      title: tr('Budget $year', 'Budget $year'),
+      trailing: TextButton(onPressed: () => openBudgetScreen(context, year: year), child: Text(tr('Öffnen', 'Open'))),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CapsLabel(tr('Geplanter Gewinn', 'Planned profit')),
+                    Text(Money.format(r.plannedProfit), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w300)),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CapsLabel(tr('Hochrechnung', 'Forecast')),
+                    Text(Money.format(r.forecastProfit), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w300)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          for (final row in rows.take(3))
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Builder(
+                builder: (context) {
+                  final (colors, stateColor, stateText) = budgetLook(context, row);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: Text(row.category?.name ?? '–', overflow: TextOverflow.ellipsis)),
+                          Text(stateText, style: TextStyle(color: stateColor, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      GradientBar(value: row.ratio, colors: colors, height: 6),
+                    ],
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }

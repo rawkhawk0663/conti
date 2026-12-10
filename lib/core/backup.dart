@@ -106,6 +106,7 @@ class Backup {
         orderKinds: snap.orderKinds,
         assets: snap.assets,
         closings: snap.closings,
+        budgets: snap.budgets,
         business: snap.business.isEmpty ? null : snap.business,
       );
       return snap.entries.where((e) => !e.deleted).length;

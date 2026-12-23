@@ -11,6 +11,8 @@ Conti ist ein Kassenbuch („Milchbüechli“) für Einzelfirmen und Selbständi
 
 ![Conti auf dem Surface, dunkel](bilder/surface_dunkel.png)
 
+![Buchungen auf dem Surface, hell](bilder/surface_hell.png)
+
 ![Conti auf dem Handy](bilder/handy_dunkel.png)
 
 ## Was Conti heute kann
@@ -19,8 +21,9 @@ Conti ist ein Kassenbuch („Milchbüechli“) für Einzelfirmen und Selbständi
 - **Schnell erfassen auf dem Handy:** Ein Blatt mit Zahlentasten, deinen häufigsten Kategorien als Knöpfe, Konto und „Beleg scannen“. Conti schlägt die Kategorie aus dem Text vor, gelernt aus deinen bisherigen Buchungen („Saiten“ → Material). „Alle Angaben“ öffnet das ganze Formular.
 - **Konten** wie Bank, PostFinance, Bargeld und TWINT, mit Anfangsbestand und aktuellem Saldo.
 - **Kategorien** für Selbständige, fertig eingerichtet und änderbar, auch mit Unterkategorien (z. B. Spesen → Fahrspesen).
-- **Belege** an jede Buchung hängen: auf dem Handy **scannen** (Conti erkennt den Rand der Quittung, zieht sie gerade und macht ein PDF, auch mit mehreren Seiten) oder fotografieren, am Computer PDF oder Bild wählen.
-- **Übersicht:** Oben gross das Einkommen des Jahres, gleich gerechnet wie im Jahresabschluss. Daneben, wie viel du für Steuern und AHV zurücklegen solltest (Prozentsatz einstellbar), die Hochrechnung aufs ganze Jahr und was Kunden dir noch schulden. Darunter Monatsbalken, Budget, Summen pro Kategorie, Kontostände und die letzten Buchungen.
+- **Belege** an jede Buchung hängen: auf dem Handy **scannen** (Conti erkennt den Rand der Quittung, zieht sie gerade und macht ein PDF, auch mit mehreren Seiten) oder fotografieren, am Computer PDF oder Bild wählen. Am Computer steht der Beleg in der Buchung gross neben dem Formular, so tippst du Betrag und Text direkt ab.
+- **Übersicht:** Oben gross das Einkommen des Jahres, gleich gerechnet wie im Jahresabschluss, mit doppeltem Summenstrich wie im Kassenbuch. Daneben die Jahreskurve: wie das Einkommen Monat für Monat wächst, gestrichelt der Weg zum Budget. Darunter, wie viel du für Steuern und AHV zurücklegen solltest (Prozentsatz einstellbar), die Hochrechnung aufs ganze Jahr und was Kunden dir noch schulden. Weiter unten Monatsbalken, Budget, Summen pro Kategorie, Kontostände und die letzten Buchungen.
+- **Buchungsliste:** Am Computer als Tabelle pro Monat mit Datum, Kategorie, Konto, Beleg und Betrag. Fehlt bei einer Ausgabe der Beleg, steht „fehlt“ in der Zeile. Am Handy als kompakte Liste.
 - **Zu erledigen:** Überfällige Rechnungen, aufgebrauchte Abos, Aufgaben, Ausgaben ohne Beleg (ab CHF 20) und ein offener Jahresabschluss stehen in einer Liste, die dringendsten zuerst. Jede Zeile hat gleich den passenden Knopf: Erinnern, Nächstes Abo, Erledigt, Ansehen.
 - **Suchen und filtern** nach Jahr, Art, Konto, Kategorie und Text.
 - **Kunden** mit Adresse, Kontakt und Notizen. Die Kundenkarte zeigt Aufträge, Aufgaben, Buchungen und den offenen Betrag.

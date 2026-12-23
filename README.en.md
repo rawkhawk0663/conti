@@ -11,6 +11,8 @@ Conti is a simple cash book for sole traders and freelancers: income, expenses, 
 
 ![Conti on a Surface, dark mode](bilder/surface_dunkel.png)
 
+![Entries on a Surface, light mode](bilder/surface_hell.png)
+
 ![Conti on a phone](bilder/handy_dunkel.png)
 
 ## What Conti does today
@@ -19,8 +21,9 @@ Conti is a simple cash book for sole traders and freelancers: income, expenses, 
 - **Quick entry on the phone:** a sheet with number keys, your most used categories as buttons, account and “Scan receipt”. Conti suggests the category from the description, learned from your earlier entries (“strings” → materials). “All details” opens the full form.
 - **Accounts** such as bank, PostFinance, cash and TWINT, with opening and current balance.
 - **Categories** for self-employed people, ready to use and editable, including subcategories (e.g. Expenses → Travel).
-- **Receipts** attached to any entry: **scan** them on your phone (Conti detects the edges of the receipt, straightens it and makes a PDF, also with several pages) or take a photo, or choose a PDF or image on the computer.
-- **Overview:** at the top, the income of the year in large figures, calculated the same way as in the annual accounts. Next to it, how much to set aside for taxes and AHV (percentage adjustable), the forecast for the whole year and what clients still owe you. Below: monthly bars, budget, totals per category, account balances and the latest entries.
+- **Receipts** attached to any entry: **scan** them on your phone (Conti detects the edges of the receipt, straightens it and makes a PDF, also with several pages) or take a photo, or choose a PDF or image on the computer. On the computer the receipt sits large next to the form, so you can type the amount and description straight from it.
+- **Overview:** at the top, the income of the year in large figures, calculated the same way as in the annual accounts, with a double underline as in a cash book. Next to it the year curve: how the income grows month by month, dashed the path to the budget. Below it, how much to set aside for taxes and AHV (percentage adjustable), the forecast for the whole year and what clients still owe you. Further down: monthly bars, budget, totals per category, account balances and the latest entries.
+- **Entry list:** on the computer a table per month with date, category, account, receipt and amount. If an expense has no receipt, the row says “missing”. On the phone a compact list.
 - **To do:** overdue invoices, used-up lesson packs, tasks, expenses without a receipt (from CHF 20) and open annual accounts in one list, most urgent first. Each row has the matching button: Remind, Next pack, Done, View.
 - **Search and filter** by year, type, account, category and text.
 - **Clients** with address, contact and notes. The client card shows orders, tasks, entries and the amount due.

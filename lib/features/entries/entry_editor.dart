@@ -364,9 +364,35 @@ class _EntryEditorState extends State<EntryEditor> {
       EntryKind.transfer => c.sky,
     };
 
+    final addButtons = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        if (ReceiptScanner.available)
+          FilledButton.tonalIcon(
+            onPressed: _scan,
+            icon: const Icon(Icons.document_scanner_outlined),
+            label: Text(tr('Scannen', 'Scan')),
+          ),
+        if (isMobile)
+          OutlinedButton.icon(
+            onPressed: _takePhoto,
+            icon: const Icon(Icons.photo_camera_outlined),
+            label: Text(tr('Foto', 'Photo')),
+          ),
+        OutlinedButton.icon(
+          onPressed: _addFiles,
+          icon: const Icon(Icons.attach_file),
+          label: Text(_e.attachments.isEmpty ? tr('Datei', 'File') : tr('Weitere Datei', 'Add file')),
+        ),
+      ],
+    );
+
     final locked = _locked;
+    // Breit (Computer): Formular links, Beleg rechts gross. Die Leiste links ist rund 80 Punkte breit.
+    final wide = MediaQuery.sizeOf(context).width >= 1080;
     final form = ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+      padding: EdgeInsets.fromLTRB(wide ? 24 : 20, 8, wide ? 12 : 20, 40),
       children: [
         if (locked) ...[_LockedNote(year: _originalYear!), const SizedBox(height: 16)],
         IgnorePointer(
@@ -374,16 +400,19 @@ class _EntryEditorState extends State<EntryEditor> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SegmentedButton<EntryKind>(
-                segments: [
-                  ButtonSegment(value: EntryKind.income, label: Text(tr('Einnahme', 'Income'))),
-                  ButtonSegment(value: EntryKind.expense, label: Text(tr('Ausgabe', 'Expense'))),
-                  ButtonSegment(value: EntryKind.transfer, label: Text(tr('Umbuchung', 'Transfer'))),
+              GradientSegments<EntryKind>(
+                items: [
+                  (EntryKind.income, tr('Einnahme', 'Income')),
+                  (EntryKind.expense, tr('Ausgabe', 'Expense')),
+                  (EntryKind.transfer, tr('Umbuchung', 'Transfer')),
                 ],
-                selected: {_e.kind},
-                showSelectedIcon: false,
-                onSelectionChanged: (v) => setState(() {
-                  final k = v.first;
+                selected: _e.kind,
+                colorsOf: (k) => switch (k) {
+                  EntryKind.income => c.mint,
+                  EntryKind.expense => c.sun,
+                  EntryKind.transfer => c.sky,
+                },
+                onSelected: (k) => setState(() {
                   // Kategorie passt nicht mehr zur neuen Art: weg damit.
                   if ((k == EntryKind.income) != (_e.kind == EntryKind.income)) {
                     _e.categoryId = null;
@@ -406,14 +435,17 @@ class _EntryEditorState extends State<EntryEditor> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    CapsLabel(tr('Betrag CHF', 'Amount CHF')),
+                    CapsLabel(tr('Betrag', 'Amount')),
+                    const SizedBox(height: 4),
                     TextField(
                       controller: _amount,
                       autofocus: widget.entry == null,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w300, fontFeatures: [FontFeature.tabularFigures()]),
-                      decoration: const InputDecoration(
+                      style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w300, fontFeatures: [FontFeature.tabularFigures()]),
+                      decoration: InputDecoration(
                         hintText: '0.00',
+                        prefixText: 'CHF  ',
+                        prefixStyle: TextStyle(fontSize: 18, color: c.muted, fontWeight: FontWeight.w400),
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,
@@ -423,40 +455,41 @@ class _EntryEditorState extends State<EntryEditor> {
                       onChanged: (_) => setState(() {}),
                     ),
                     const SizedBox(height: 6),
-                    GradientBar(value: 1, colors: kindColors, height: 4),
+                    GradientBar(value: 1, colors: kindColors, height: 3),
                   ],
                 ),
               ),
               const SizedBox(height: 16),
-              TextField(
+              _labeled(tr('Text', 'Description'), TextField(
                 controller: _text,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: InputDecoration(
-                  labelText: tr('Text', 'Description'),
                   hintText: transfer
                       ? tr('z. B. Bargeld einbezahlt', 'e.g. Cash deposit')
                       : tr('z. B. Saiten, Musikhaus', 'e.g. Strings, music shop'),
                 ),
-              ),
+              )),
               const SizedBox(height: 16),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: InkWell(
+                    child: _labeled(tr('Datum', 'Date'), InkWell(
                       borderRadius: BorderRadius.circular(14),
                       onTap: _pickDate,
                       child: InputDecorator(
-                        decoration: InputDecoration(labelText: tr('Datum', 'Date'), suffixIcon: const Icon(Icons.event)),
+                        decoration: InputDecoration(suffixIcon: Icon(Icons.event, color: c.muted), isDense: true),
                         child: Text(Day.short(_e.date)),
                       ),
-                    ),
+                    )),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: DropdownButtonFormField<String>(
+                    child: _labeled(transfer ? tr('Von Konto', 'From account') : tr('Konto', 'Account'), DropdownButtonFormField<String>(
                       initialValue: accounts.any((a) => a.id == _e.accountId) ? _e.accountId : null,
                       isExpanded: true,
-                      decoration: InputDecoration(labelText: transfer ? tr('Von Konto', 'From account') : tr('Konto', 'Account')),
+                      decoration: const InputDecoration(isDense: true),
+                      style: Theme.of(context).textTheme.bodyLarge,
                       items: [
                         for (final a in accounts)
                           DropdownMenuItem(
@@ -465,24 +498,26 @@ class _EntryEditorState extends State<EntryEditor> {
                           ),
                       ],
                       onChanged: (v) => setState(() => _e.accountId = v ?? ''),
-                    ),
+                    )),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
               if (transfer)
-                DropdownButtonFormField<String>(
+                _labeled(tr('Auf Konto', 'To account'), DropdownButtonFormField<String>(
                   initialValue: accounts.any((a) => a.id == _e.toAccountId) ? _e.toAccountId : null,
                   isExpanded: true,
-                  decoration: InputDecoration(labelText: tr('Auf Konto', 'To account')),
+                  decoration: const InputDecoration(isDense: true),
+                  style: Theme.of(context).textTheme.bodyLarge,
                   items: [for (final a in accounts.where((a) => a.id != _e.accountId)) DropdownMenuItem(value: a.id, child: Text(a.name))],
                   onChanged: (v) => setState(() => _e.toAccountId = v),
-                )
+                ))
               else if (!_split)
-                DropdownButtonFormField<String?>(
+                _labeled(tr('Kategorie', 'Category'), DropdownButtonFormField<String?>(
                   initialValue: cats.any((x) => x.$1.id == _e.categoryId) ? _e.categoryId : null,
                   isExpanded: true,
-                  decoration: InputDecoration(labelText: tr('Kategorie', 'Category')),
+                  decoration: const InputDecoration(isDense: true),
+                  style: Theme.of(context).textTheme.bodyLarge,
                   items: [
                     DropdownMenuItem(value: null, child: Text(tr('Ohne Kategorie', 'No category'))),
                     for (final (cat, depth) in cats)
@@ -495,7 +530,7 @@ class _EntryEditorState extends State<EntryEditor> {
                       ),
                   ],
                   onChanged: (v) => setState(() => _e.categoryId = v),
-                ),
+                )),
               if (!transfer) ...[
                 if (_split) ..._splitEditor(cats),
                 Align(
@@ -519,6 +554,7 @@ class _EntryEditorState extends State<EntryEditor> {
             ],
           ),
         ),
+        if (!wide) ...[
         const SizedBox(height: 8),
         // Belege
         SectionCard(
@@ -557,29 +593,11 @@ class _EntryEditorState extends State<EntryEditor> {
                     style: TextStyle(color: c.muted),
                   ),
                 ),
-              if (!locked)
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    if (ReceiptScanner.available)
-                      FilledButton.tonalIcon(
-                        onPressed: _scan,
-                        icon: const Icon(Icons.document_scanner_outlined),
-                        label: Text(tr('Scannen', 'Scan')),
-                      ),
-                    if (isMobile)
-                      OutlinedButton.icon(
-                        onPressed: _takePhoto,
-                        icon: const Icon(Icons.photo_camera_outlined),
-                        label: Text(tr('Foto', 'Photo')),
-                      ),
-                    OutlinedButton.icon(onPressed: _addFiles, icon: const Icon(Icons.attach_file), label: Text(tr('Datei', 'File'))),
-                  ],
-                ),
+              if (!locked) addButtons,
             ],
           ),
         ),
+        ],
         const SizedBox(height: 8),
         if (locked)
           const SizedBox.shrink()
@@ -634,7 +652,7 @@ class _EntryEditorState extends State<EntryEditor> {
             child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ),
         const SizedBox(height: 20),
-        if (!locked)
+        if (!locked && !wide)
           Align(
             alignment: Alignment.centerRight,
             child: GradientButton(label: tr('Sichern', 'Save'), icon: Icons.check, onPressed: _saving ? null : _save),
@@ -652,16 +670,54 @@ class _EntryEditorState extends State<EntryEditor> {
           actions: [
             if (!widget.isNew && !locked)
               IconButton(tooltip: tr('Löschen', 'Delete'), icon: const Icon(Icons.delete_outline), onPressed: _delete),
-            if (!locked) IconButton(tooltip: tr('Sichern', 'Save'), icon: const Icon(Icons.check), onPressed: _saving ? null : _save),
+            if (!locked && wide)
+              Padding(
+                padding: const EdgeInsets.only(left: 8, right: 4),
+                child: GradientFab(label: tr('Sichern', 'Save'), icon: Icons.check, onPressed: _saving ? () {} : _save),
+              )
+            else if (!locked)
+              IconButton(tooltip: tr('Sichern', 'Save'), icon: const Icon(Icons.check), onPressed: _saving ? null : _save),
             const SizedBox(width: 4),
           ],
         ),
-        body: Center(
-          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 680), child: form),
-        ),
+        body: wide
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(width: 584, child: form),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 24, 24),
+                      child: ReceiptPanel(
+                        attachments: _e.attachments,
+                        locked: locked,
+                        onOpen: _open,
+                        onRemove: (a) => setState(() => _e.attachments.remove(a)),
+                        actions: addButtons,
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : Center(
+                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 680), child: form),
+              ),
       ),
     );
   }
+
+  /// Feld mit kleiner Beschriftung darüber.
+  Widget _labeled(String label, Widget field) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(left: 4, bottom: 6),
+        child: Text(label, style: TextStyle(color: context.conti.muted, fontSize: 12.5)),
+      ),
+      field,
+    ],
+  );
 
   /// Schalter und Angaben für eine Anschaffung, die abgeschrieben wird.
   Widget _assetEditor() {
@@ -871,6 +927,218 @@ class _LockedNote extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// Rechte Spalte der Buchung am Computer: der Beleg gross, wie ein Blatt Papier.
+/// Bilder werden gezeigt, PDFs als Blatt mit Namen (Öffnen zeigt sie ganz).
+class ReceiptPanel extends StatefulWidget {
+  const ReceiptPanel({
+    super.key,
+    required this.attachments,
+    required this.locked,
+    required this.onOpen,
+    required this.onRemove,
+    required this.actions,
+  });
+
+  final List<Attachment> attachments;
+  final bool locked;
+  final void Function(Attachment) onOpen;
+  final void Function(Attachment) onRemove;
+  final Widget actions;
+
+  @override
+  State<ReceiptPanel> createState() => _ReceiptPanelState();
+}
+
+class _ReceiptPanelState extends State<ReceiptPanel> {
+  int _index = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ContiScope.of(context);
+    final c = context.conti;
+    final list = widget.attachments;
+    final i = list.isEmpty ? 0 : _index.clamp(0, list.length - 1);
+    final a = list.isEmpty ? null : list[i];
+    final dark = Theme.of(context).brightness == Brightness.dark;
+
+    Widget paper(Widget child) => Transform.rotate(
+      angle: -0.012,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 420),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(6),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.5 : 0.14), blurRadius: 28, offset: const Offset(0, 14)),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: child,
+      ),
+    );
+
+    final Widget preview;
+    if (a == null) {
+      preview = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GradientTile(colors: c.sky, icon: Icons.receipt_long_outlined, size: 48),
+          const SizedBox(height: 14),
+          Text(tr('Noch kein Beleg', 'No receipt yet'), style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text(tr('PDF oder Bild hinzufügen', 'Add a PDF or image'), style: TextStyle(color: c.muted)),
+        ],
+      );
+    } else if (a.isImage) {
+      preview = paper(Image.file(File(s.dataPath(a.file)), fit: BoxFit.contain, errorBuilder: (_, _, _) => _pdfSheet(a)));
+    } else {
+      preview = paper(_pdfSheet(a));
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: c.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
+            child: Row(
+              children: [
+                GradientTile(colors: c.sky, icon: Icons.attach_file, size: 32),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(tr('Beleg', 'Receipt'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                      Text(
+                        a == null
+                            ? tr('Quittung oder Rechnung', 'Receipt or invoice')
+                            : list.length > 1
+                            ? '${a.name} · ${i + 1}/${list.length}'
+                            : a.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: c.muted, fontSize: 12.5),
+                      ),
+                    ],
+                  ),
+                ),
+                if (list.length > 1) ...[
+                  IconButton(
+                    icon: const Icon(Icons.chevron_left),
+                    onPressed: i > 0 ? () => setState(() => _index = i - 1) : null,
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.chevron_right),
+                    onPressed: i < list.length - 1 ? () => setState(() => _index = i + 1) : null,
+                  ),
+                ],
+                if (a != null && !widget.locked)
+                  IconButton(
+                    tooltip: tr('Vom Beleg lösen', 'Remove'),
+                    icon: Icon(Icons.close, color: c.muted),
+                    onPressed: () => widget.onRemove(a),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                color: c.cardHigh,
+                // Türkiser Schimmer (Türkis-Blau = Hinweise, Belege).
+                gradient: RadialGradient(
+                  center: const Alignment(-0.6, -0.8),
+                  radius: 1.3,
+                  colors: [Color.alphaBlend(c.sky.first.withValues(alpha: 0.10), c.cardHigh), c.cardHigh],
+                ),
+              ),
+              alignment: Alignment.center,
+              padding: const EdgeInsets.all(28),
+              child: a == null
+                  ? preview
+                  : MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(onTap: () => widget.onOpen(a), child: preview),
+                    ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            child: Row(
+              children: [
+                if (!widget.locked) Expanded(child: widget.actions) else const Spacer(),
+                if (a != null)
+                  OutlinedButton.icon(
+                    onPressed: () => widget.onOpen(a),
+                    icon: const Icon(Icons.open_in_new, size: 18),
+                    label: Text(tr('Öffnen', 'Open')),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Ein PDF als Blatt: Symbol, Name, ein paar Linien wie Text.
+  Widget _pdfSheet(Attachment a) {
+    const ink = Color(0xFF2B2E36);
+    const faint = Color(0xFFE6E7EC);
+    Widget bar(double w) => Container(
+      height: 7,
+      width: w,
+      margin: const EdgeInsets.only(bottom: 9),
+      decoration: BoxDecoration(color: faint, borderRadius: BorderRadius.circular(4)),
+    );
+    return AspectRatio(
+      aspectRatio: 1 / 1.3,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(28, 30, 28, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.picture_as_pdf_outlined, color: Color(0xFFD93A72), size: 26),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    a.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: ink, fontWeight: FontWeight.w600, fontSize: 13.5),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            bar(150), bar(110), const SizedBox(height: 14),
+            bar(220), bar(200), bar(230), bar(120),
+            const Spacer(),
+            Container(height: 1, color: faint),
+            const SizedBox(height: 10),
+            Row(children: [bar(60), const Spacer(), bar(80)]),
+            Text(
+              tr('Antippen zum Öffnen', 'Tap to open'),
+              style: const TextStyle(color: Color(0xFF6B6F7A), fontSize: 12),
+            ),
+          ],
+        ),
       ),
     );
   }

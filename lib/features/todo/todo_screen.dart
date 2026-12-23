@@ -206,15 +206,16 @@ class TodoCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (all.isNotEmpty)
+            // Zähler im Gelb-Pink-Verlauf (fällig), dunkle Schrift für guten Kontrast.
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
-                color: (urgent > 0 ? c.minus : c.muted).withValues(alpha: 0.16),
+                gradient: LinearGradient(colors: urgent > 0 ? c.sun : [c.muted, c.muted]),
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
                 '${all.length}',
-                style: TextStyle(color: urgent > 0 ? c.minus : c.muted, fontWeight: FontWeight.w600, fontSize: 12.5),
+                style: const TextStyle(color: Color(0xFF2A1600), fontWeight: FontWeight.w700, fontSize: 12.5),
               ),
             ),
           TextButton(onPressed: () => openTodoScreen(context), child: Text(tr('Alle', 'All'))),

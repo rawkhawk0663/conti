@@ -260,8 +260,13 @@ class _QuickEntrySheetState extends State<QuickEntrySheet> {
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                chip(tr('Ausgabe', 'Expense'), _kind == EntryKind.expense, () => _setKind(EntryKind.expense)),
-                chip(tr('Einnahme', 'Income'), _kind == EntryKind.income, () => _setKind(EntryKind.income)),
+                GradientSegments<EntryKind>(
+                  expand: false,
+                  items: [(EntryKind.expense, tr('Ausgabe', 'Expense')), (EntryKind.income, tr('Einnahme', 'Income'))],
+                  selected: _kind,
+                  colorsOf: (k) => k == EntryKind.income ? c.mint : c.sun,
+                  onSelected: _setKind,
+                ),
                 TextButton.icon(onPressed: _pickDate, icon: const Icon(Icons.event, size: 18), label: Text(dateLabel)),
               ],
             ),

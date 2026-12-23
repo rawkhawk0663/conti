@@ -47,7 +47,23 @@ class _OverviewScreenState extends State<OverviewScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(name.isEmpty ? 'Conti' : name),
+        title: Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(tr('Übersicht', 'Overview')),
+            if (name.isNotEmpty) ...[
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  name,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontFamily: fontBody, fontSize: 14, fontWeight: FontWeight.w400, color: context.conti.muted),
+                ),
+              ),
+            ],
+          ],
+        ),
         actions: [
           const SyncStatusButton(),
           if (years.length > 1)
@@ -132,7 +148,7 @@ class _HeroCard extends StatelessWidget {
     final budget = s.budgetReportOf(year);
     final owed = s.orders.where((o) => o.status == OrderStatus.invoiced).fold(0, (a, o) => a + o.total);
 
-    Widget figure(String label, String number, {String? note, VoidCallback? onTap, Color? color}) => InkWell(
+    Widget figure(List<Color> colors, String label, String number, {String? note, VoidCallback? onTap}) => InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: onTap,
       child: Padding(
@@ -141,10 +157,12 @@ class _HeroCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(label, style: TextStyle(color: c.muted, fontSize: 13)),
+            GradientStrip(colors: colors),
+            const SizedBox(height: 8),
+            Text(label, style: TextStyle(color: c.muted, fontSize: 12.5)),
             Text(
               number,
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w300, color: color, fontFeatures: const [FontFeature.tabularFigures()]),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w300, fontFeatures: [FontFeature.tabularFigures()]),
             ),
             if (note != null) Text(note, style: TextStyle(color: c.muted, fontSize: 12)),
           ],
@@ -155,7 +173,8 @@ class _HeroCard extends StatelessWidget {
     final figures = <Widget>[
       if (!closed)
         figure(
-          tr('Zurücklegen ($percent %)', 'Set aside ($percent%)'),
+          c.sky,
+          tr('Zurücklegen $percent %', 'Set aside $percent%'),
           Money.format(reserve),
           note: tr('für Steuern und AHV', 'for taxes and AHV'),
           onTap: () => _editPercent(context, s),
@@ -163,6 +182,7 @@ class _HeroCard extends StatelessWidget {
       // Hochrechnung fürs ganze Jahr bei gleichem Tempo (erst nach einem Monat).
       if (current && budget.elapsed >= 1 / 12)
         figure(
+          c.pink,
           tr('Hochrechnung', 'Forecast'),
           Money.format((value / budget.elapsed / 1000).round() * 1000), // auf 10 Franken gerundet
           note: budget.rows.isEmpty
@@ -172,6 +192,7 @@ class _HeroCard extends StatelessWidget {
         ),
       if (owed > 0)
         figure(
+          c.sun,
           tr('Kunden schulden', 'Clients owe'),
           Money.format(owed),
           note: tr('offene Rechnungen', 'open invoices'),
@@ -179,25 +200,92 @@ class _HeroCard extends StatelessWidget {
         ),
     ];
 
+    // Jahreskurve: Einkommen Monat für Monat aufsummiert; der letzte Punkt ist
+    // die Zahl oben (mit offenen Rechnungen, Abschreibungen, Privatanteilen).
+    final months = current ? today.month : 12;
+    final curve = <int>[];
+    var sum = 0;
+    for (var m = 1; m <= months; m++) {
+      sum += s.incomeOf(year, month: m) - s.expensesOf(year, month: m);
+      curve.add(sum);
+    }
+    if (curve.isNotEmpty) curve[curve.length - 1] = value;
+    final planned = budget.rows.isEmpty ? null : budget.plannedProfit;
+    Widget legendLine(Widget mark, String text) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [mark, const SizedBox(width: 6), Text(text, style: TextStyle(color: c.muted, fontSize: 12))],
+    );
+    Widget chart(double height) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        YearCurve(values: curve, budget: planned, height: height),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Text(Day.monthShort(1), style: TextStyle(color: c.muted, fontSize: 12)),
+            const Spacer(),
+            legendLine(GradientStrip(colors: c.pink, width: 14), tr('Einkommen', 'Income')),
+            if (planned != null) ...[
+              const SizedBox(width: 14),
+              legendLine(Text('- - -', style: TextStyle(color: c.muted, fontSize: 10, height: 1)), tr('Budget ${Money.format(planned)}', 'Budget ${Money.format(planned)}')),
+            ],
+            const Spacer(),
+            Text(Day.monthShort(12), style: TextStyle(color: c.muted, fontSize: 12)),
+          ],
+        ),
+      ],
+    );
+
+    final ink = Theme.of(context).colorScheme.onSurface;
+    final buttonStyle = OutlinedButton.styleFrom(
+      foregroundColor: ink,
+      backgroundColor: c.cardHigh,
+      side: BorderSide(color: c.line),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    );
+    final buttons = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        OutlinedButton.icon(
+          style: buttonStyle,
+          onPressed: () => openClosingScreen(context, year: year),
+          icon: Icon(closed ? Icons.lock_outline : Icons.fact_check_outlined, size: 18),
+          label: Text(closed ? tr('Abgeschlossen', 'Closed') : tr('Jahresabschluss', 'Annual accounts')),
+        ),
+        OutlinedButton.icon(
+          style: buttonStyle,
+          onPressed: () => openBudgetScreen(context, year: year),
+          icon: const Icon(Icons.track_changes_outlined, size: 18),
+          label: Text(budget.rows.isEmpty ? tr('Budget anlegen', 'Create budget') : tr('Budget', 'Budget')),
+        ),
+      ],
+    );
+
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: c.line),
-        color: c.card,
+        // Rosa Schimmer links oben, violett rechts (Pink-Violett = Gewinn).
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
+          stops: const [0, 0.55, 1],
           colors: [
-            Color.alphaBlend(c.pink.first.withValues(alpha: 0.13), c.card),
-            Color.alphaBlend(c.pink.last.withValues(alpha: 0.06), c.card),
+            Color.alphaBlend(c.pink.first.withValues(alpha: 0.14), c.card),
+            c.card,
+            Color.alphaBlend(c.pink.last.withValues(alpha: 0.10), c.card),
           ],
         ),
       ),
-      padding: const EdgeInsets.fromLTRB(22, 20, 22, 10),
+      padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
       child: LayoutBuilder(
         builder: (context, box) {
+          final wide = box.maxWidth >= 760;
           final main = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 current
@@ -205,43 +293,33 @@ class _HeroCard extends StatelessWidget {
                     : tr('Einkommen $year', 'Income $year'),
                 style: TextStyle(color: c.muted),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
-                child: BigNumber(Money.format(value), size: box.maxWidth >= 600 ? 52 : 42),
+                child: SumUnderline(child: BigNumber(Money.format(value), size: wide ? 56 : 44)),
               ),
-              const SizedBox(height: 6),
-              Text(
-                tr('Einnahmen ${Money.format(income)} · Ausgaben ${Money.format(expenses)}', 'Income ${Money.format(income)} · Expenses ${Money.format(expenses)}'),
-                style: TextStyle(color: c.muted, fontSize: 13),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 18,
+                runSpacing: 4,
+                children: [
+                  legendLine(GradientDot(colors: c.mint), tr('Einnahmen ${Money.format(income)}', 'Income ${Money.format(income)}')),
+                  legendLine(GradientDot(colors: c.sun), tr('Ausgaben ${Money.format(expenses)}', 'Expenses ${Money.format(expenses)}')),
+                ],
               ),
-              if (value != income - expenses)
+              if (value != income - expenses) ...[
+                const SizedBox(height: 4),
                 Text(
                   tr(
-                    'Mit offenen Rechnungen, Abschreibungen und Privatanteilen, wie im Abschluss.',
-                    'Including open invoices, depreciation and private shares, as in the annual accounts.',
+                    'mit offenen Rechnungen, Abschreibungen und Privatanteilen, wie im Abschluss',
+                    'including open invoices, depreciation and private shares, as in the annual accounts',
                   ),
                   style: TextStyle(color: c.muted, fontSize: 12),
                 ),
+              ],
             ],
           );
-          final links = Wrap(
-            spacing: 4,
-            children: [
-              TextButton.icon(
-                onPressed: () => openClosingScreen(context, year: year),
-                icon: Icon(closed ? Icons.lock_outline : Icons.fact_check_outlined, size: 18),
-                label: Text(closed ? tr('Abgeschlossen', 'Closed') : tr('Jahresabschluss', 'Annual accounts')),
-              ),
-              TextButton.icon(
-                onPressed: () => openBudgetScreen(context, year: year),
-                icon: const Icon(Icons.track_changes_outlined, size: 18),
-                label: Text(budget.rows.isEmpty ? tr('Budget anlegen', 'Create budget') : tr('Budget', 'Budget')),
-              ),
-            ],
-          );
-          final wide = box.maxWidth >= 760;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -250,19 +328,31 @@ class _HeroCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Expanded(child: main),
-                    const SizedBox(width: 20),
-                    for (final f in figures) Padding(padding: const EdgeInsets.only(left: 14), child: f),
+                    const SizedBox(width: 32),
+                    if (curve.length > 1) SizedBox(width: (box.maxWidth * 0.45).clamp(280.0, 560.0), child: chart(150)),
                   ],
                 )
               else ...[
                 main,
-                if (figures.isNotEmpty) ...[
-                  const SizedBox(height: 14),
-                  Wrap(spacing: 14, runSpacing: 8, children: figures),
-                ],
+                if (curve.length > 1) ...[const SizedBox(height: 16), chart(110)],
               ],
-              const SizedBox(height: 8),
-              Align(alignment: Alignment.centerLeft, child: Transform.translate(offset: const Offset(-8, 0), child: links)),
+              const SizedBox(height: 18),
+              Divider(color: c.line, height: 1),
+              const SizedBox(height: 14),
+              if (wide)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(child: Wrap(spacing: 28, runSpacing: 12, children: figures)),
+                    const SizedBox(width: 16),
+                    buttons,
+                  ],
+                )
+              else ...[
+                if (figures.isNotEmpty) Wrap(spacing: 18, runSpacing: 12, children: figures),
+                const SizedBox(height: 14),
+                buttons,
+              ],
             ],
           );
         },
@@ -351,17 +441,11 @@ class _MonthsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = ContiScope.of(context);
     final c = context.conti;
+    final today = Day.today();
     Widget legend(List<Color> colors, String text) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(colors: colors),
-            shape: BoxShape.circle,
-          ),
-        ),
+        GradientDot(colors: colors, size: 9),
         const SizedBox(width: 6),
         Text(text, style: TextStyle(color: c.muted, fontSize: 13)),
       ],
@@ -379,6 +463,8 @@ class _MonthsCard extends StatelessWidget {
         income: [for (var m = 1; m <= 12; m++) s.incomeOf(year, month: m)],
         expenses: [for (var m = 1; m <= 12; m++) s.expensesOf(year, month: m)],
         labels: [for (var m = 1; m <= 12; m++) Day.monthShort(m)],
+        highlight: year == today.year ? today.month - 1 : null,
+        height: 190,
       ),
     );
   }

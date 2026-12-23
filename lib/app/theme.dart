@@ -141,7 +141,7 @@ ThemeData buildContiTheme(Brightness b) {
     headlineSmall: base.textTheme.headlineSmall?.copyWith(fontFamily: fontDisplay, fontWeight: FontWeight.w700),
     titleLarge: base.textTheme.titleLarge?.copyWith(fontFamily: fontDisplay, fontWeight: FontWeight.w600),
     titleMedium: base.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-    labelSmall: base.textTheme.labelSmall?.copyWith(letterSpacing: 1.0, fontWeight: FontWeight.w500),
+    labelSmall: base.textTheme.labelSmall?.copyWith(letterSpacing: 0, fontWeight: FontWeight.w500),
   );
   return base.copyWith(
     scaffoldBackgroundColor: c.background,
@@ -168,7 +168,8 @@ ThemeData buildContiTheme(Brightness b) {
     dividerTheme: DividerThemeData(color: c.line, space: 1, thickness: 1),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: c.card,
-      indicatorColor: scheme.primaryContainer,
+      // Die Auswahl zeichnet GradientPillIcon (Verlauf), darum ohne eigene Füllung.
+      indicatorColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       labelTextStyle: WidgetStatePropertyAll(text.labelMedium),
       iconTheme: WidgetStateProperty.resolveWith(
@@ -177,7 +178,7 @@ ThemeData buildContiTheme(Brightness b) {
     ),
     navigationRailTheme: NavigationRailThemeData(
       backgroundColor: c.card,
-      indicatorColor: scheme.primaryContainer,
+      indicatorColor: Colors.transparent,
       labelType: NavigationRailLabelType.all,
       selectedIconTheme: IconThemeData(color: scheme.onPrimaryContainer),
       unselectedIconTheme: IconThemeData(color: c.muted),
@@ -187,8 +188,9 @@ ThemeData buildContiTheme(Brightness b) {
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
         side: WidgetStatePropertyAll(BorderSide(color: c.line)),
-        backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? scheme.primaryContainer : null),
-        foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? scheme.onPrimaryContainer : ink),
+        // Gewählt: Mitte des Pink-Violett-Verlaufs mit weisser Schrift (wie GradientSegments).
+        backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Color.lerp(c.pink.first, c.pink.last, 0.5) : null),
+        foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : ink),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(

@@ -78,45 +78,156 @@ class _EntriesScreenState extends State<EntriesScreen> {
     final expenses = list.where((e) => e.kind == EntryKind.expense).fold(0, (a, e) => a + s.businessAmount(e));
     final filtered = _kind != null || _accountId != null || _categoryId != null || _search.text.isNotEmpty;
 
+    // Breit (Computer): Tabelle mit Spalten, Suche oben rechts. Die Leiste links ist rund 80 Punkte breit.
+    final wide = MediaQuery.sizeOf(context).width >= 1000;
+    final search = TextField(
+      controller: _search,
+      onChanged: (_) => setState(() {}),
+      decoration: InputDecoration(
+        hintText: wide ? tr('Suchen', 'Search') : tr('Suchen: Text, Betrag, Kategorie …', 'Search: text, amount, category …'),
+        prefixIcon: Icon(Icons.search, color: c.sky.last),
+        isDense: true,
+        suffixIcon: _search.text.isEmpty
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () => setState(_search.clear),
+              ),
+      ),
+    );
+
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Buchungen', 'Entries')), actions: const [SyncStatusButton(), SizedBox(width: 4)]),
+      appBar: AppBar(
+        title: Text(tr('Buchungen', 'Entries')),
+        actions: [
+          // Am Computer steht die Suche oben rechts.
+          if (wide) Padding(padding: const EdgeInsets.only(right: 8), child: SizedBox(width: 320, child: search)),
+          const SyncStatusButton(),
+          const SizedBox(width: 4),
+        ],
+      ),
       floatingActionButton: GradientFab(
         label: tr('Buchung', 'Entry'),
         icon: Icons.add,
         onPressed: () => newEntry(context, kind: _kind),
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: TextField(
-              controller: _search,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                hintText: tr('Suchen: Text, Betrag, Kategorie …', 'Search: text, amount, category …'),
-                prefixIcon: const Icon(Icons.search),
-                isDense: true,
-                suffixIcon: _search.text.isEmpty
-                    ? null
-                    : IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () => setState(_search.clear),
+      body: Builder(
+        builder: (context) {
+          final kinds = [
+            (null, tr('Alle', 'All')),
+            (EntryKind.income, tr('Einnahmen', 'Income')),
+            (EntryKind.expense, tr('Ausgaben', 'Expenses')),
+            (EntryKind.transfer, tr('Umbuchungen', 'Transfers')),
+          ];
+          final yearMenu = _Menu<int?>(
+            label: _year == null ? tr('Alle Jahre', 'All years') : '$_year',
+            items: [(null, tr('Alle Jahre', 'All years')), for (final y in s.years) (y, '$y')],
+            onSelected: (y) => setState(() => _year = y),
+            active: true,
+          );
+          final accountMenu = _Menu<String?>(
+            label: _accountId == null ? tr('Alle Konten', 'All accounts') : (s.account(_accountId)?.name ?? '?'),
+            items: [(null, tr('Alle Konten', 'All accounts')), for (final a in s.accounts) (a.id, a.name)],
+            onSelected: (v) => setState(() => _accountId = v),
+            active: _accountId != null,
+          );
+          final categoryMenu = _Menu<String?>(
+            label: _categoryId == null ? tr('Alle Kategorien', 'All categories') : s.categoryLabel(_categoryId),
+            items: [
+              (null, tr('Alle Kategorien', 'All categories')),
+              for (final (cat, depth) in s.categoryTree()) (cat.id, '${depth > 0 ? '   ' : ''}${cat.name}'),
+            ],
+            onSelected: (v) => setState(() => _categoryId = v),
+            active: _categoryId != null,
+          );
+          final count = Text(
+            tr('${list.length} Buchungen', '${list.length} entries'),
+            style: TextStyle(color: c.muted, fontSize: 13),
+          );
+          final totals = [
+            Text('+${Money.format(income)}', style: TextStyle(color: c.plus, fontSize: 13)),
+            const SizedBox(width: 12),
+            Text('−${Money.format(expenses)}', style: TextStyle(color: c.minus, fontSize: 13)),
+          ];
+          final empty = EmptyState(
+            icon: Icons.receipt_long,
+            title: filtered ? tr('Nichts gefunden', 'Nothing found') : tr('Noch keine Buchungen', 'No entries yet'),
+            text: filtered
+                ? tr('Ändere die Suche oder die Filter.', 'Change the search or the filters.')
+                : tr(
+                    'Erfasse deine erste Einnahme oder Ausgabe mit dem Knopf unten rechts.',
+                    'Add your first income or expense with the button at the bottom right.',
+                  ),
+          );
+
+          if (wide) {
+            // Computer: Suche oben, Umschalter und Filter in einer Zeile, Monate als Tabellen.
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(24, 4, 24, 110),
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(right: 4),
+                            child: GradientSegments<EntryKind?>(
+                              expand: false,
+                              items: kinds,
+                              selected: _kind,
+                              onSelected: (k) => setState(() => _kind = k),
+                              colorsOf: (k) => k == null ? c.pink : entryLook(context, k).$1,
+                            ),
+                          ),
+                          yearMenu,
+                          accountMenu,
+                          categoryMenu,
+                        ],
                       ),
-              ),
-            ),
-          ),
+                    ),
+                    const SizedBox(width: 16),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [count, const SizedBox(height: 2), Row(children: totals)],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                if (list.isEmpty)
+                  Padding(padding: const EdgeInsets.only(top: 40), child: empty)
+                else
+                  for (final g in groups.entries) ...[
+                    _MonthHeader(year: g.key.$1, month: g.key.$2, entries: g.value),
+                    Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          const EntryTableHeader(),
+                          Divider(height: 1, color: c.line),
+                          for (final (i, e) in g.value.indexed)
+                            EntryTableRow(entry: e, first: i == 0, onTap: () => openEntryEditor(context, entry: e)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                  ],
+              ],
+            );
+          }
+          return Column(
+        children: [
+          Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: search),
           SizedBox(
             height: 44,
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
               children: [
-                _Menu<int?>(
-                  label: _year == null ? tr('Alle Jahre', 'All years') : '$_year',
-                  items: [(null, tr('Alle Jahre', 'All years')), for (final y in s.years) (y, '$y')],
-                  onSelected: (y) => setState(() => _year = y),
-                  active: true,
-                ),
+                yearMenu,
                 const SizedBox(width: 8),
                 for (final (k, label) in [
                   (EntryKind.income, tr('Einnahmen', 'Income')),
@@ -130,52 +241,21 @@ class _EntriesScreenState extends State<EntriesScreen> {
                   ),
                   const SizedBox(width: 8),
                 ],
-                _Menu<String?>(
-                  label: _accountId == null ? tr('Alle Konten', 'All accounts') : (s.account(_accountId)?.name ?? '?'),
-                  items: [(null, tr('Alle Konten', 'All accounts')), for (final a in s.accounts) (a.id, a.name)],
-                  onSelected: (v) => setState(() => _accountId = v),
-                  active: _accountId != null,
-                ),
+                accountMenu,
                 const SizedBox(width: 8),
-                _Menu<String?>(
-                  label: _categoryId == null ? tr('Alle Kategorien', 'All categories') : s.categoryLabel(_categoryId),
-                  items: [
-                    (null, tr('Alle Kategorien', 'All categories')),
-                    for (final (cat, depth) in s.categoryTree()) (cat.id, '${depth > 0 ? '   ' : ''}${cat.name}'),
-                  ],
-                  onSelected: (v) => setState(() => _categoryId = v),
-                  active: _categoryId != null,
-                ),
+                categoryMenu,
               ],
             ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
             child: Row(
-              children: [
-                Text(
-                  tr('${list.length} Buchungen', '${list.length} entries'),
-                  style: TextStyle(color: c.muted, fontSize: 13),
-                ),
-                const Spacer(),
-                Text('+${Money.format(income)}', style: TextStyle(color: c.plus, fontSize: 13)),
-                const SizedBox(width: 12),
-                Text('−${Money.format(expenses)}', style: TextStyle(color: c.minus, fontSize: 13)),
-              ],
+              children: [count, const Spacer(), ...totals],
             ),
           ),
           Expanded(
             child: list.isEmpty
-                ? EmptyState(
-                    icon: Icons.receipt_long,
-                    title: filtered ? tr('Nichts gefunden', 'Nothing found') : tr('Noch keine Buchungen', 'No entries yet'),
-                    text: filtered
-                        ? tr('Ändere die Suche oder die Filter.', 'Change the search or the filters.')
-                        : tr(
-                            'Erfasse deine erste Einnahme oder Ausgabe mit dem Knopf unten rechts.',
-                            'Add your first income or expense with the button at the bottom right.',
-                          ),
-                  )
+                ? empty
                 : ListView(
                     padding: const EdgeInsets.fromLTRB(8, 4, 8, 110),
                     children: [
@@ -201,6 +281,8 @@ class _EntriesScreenState extends State<EntriesScreen> {
                   ),
           ),
         ],
+      );
+        },
       ),
     );
   }
@@ -219,7 +301,9 @@ class _MonthHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
       child: Row(
         children: [
-          Expanded(child: CapsLabel('${Day.monthName(month)} $year')),
+          Expanded(
+            child: Text('${Day.monthName(month)} $year', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
+          ),
           AmountText(sum, style: const TextStyle(fontSize: 13)),
         ],
       ),

@@ -67,27 +67,50 @@ class _ClosingScreenState extends State<ClosingScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 48),
+      body: LayoutBuilder(
+        builder: (context, box) {
+          List<Widget> spaced(List<Widget> xs) => [
+            for (final (i, x) in xs.indexed) ...[if (i > 0) const SizedBox(height: 14), x],
+          ];
+          final summary = _summary(context, s, r, closing);
+          final prepare = locked ? null : _prepare(context, s, r, closing);
+          final left = [_assetsCard(context, s, r, closing), _privateCard(context, s, r, closing)];
+          final right = [_openInvoicesCard(context, s, r, closing), _checkCard(context, r), _cantonCard(context, s, r)];
+          if (box.maxWidth < 1000) {
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 820),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 48),
+                  children: spaced([summary, ?prepare, ...left, ...right]),
+                ),
+              ),
+            );
+          }
+          // Computer: Ergebnis links, Vorbereiten rechts; darunter die Einzelheiten in zwei Spalten.
+          Widget columns(List<Widget> a, List<Widget> b) => Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _summary(context, s, r, closing),
-              const SizedBox(height: 14),
-              if (!locked) ...[_prepare(context, s, r, closing), const SizedBox(height: 14)],
-              _assetsCard(context, s, r, closing),
-              const SizedBox(height: 14),
-              _privateCard(context, s, r, closing),
-              const SizedBox(height: 14),
-              _openInvoicesCard(context, s, r, closing),
-              const SizedBox(height: 14),
-              _checkCard(context, r),
-              const SizedBox(height: 14),
-              _cantonCard(context, s, r),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: spaced(a))),
+              const SizedBox(width: 16),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: spaced(b))),
             ],
-          ),
-        ),
+          );
+          return Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1400),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 4, 24, 48),
+                children: [
+                  prepare == null ? columns([summary], left) : columns([summary], [prepare]),
+                  const SizedBox(height: 16),
+                  prepare == null ? columns(right, []) : columns(left, right),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -96,36 +119,48 @@ class _ClosingScreenState extends State<ClosingScreen> {
 
   Widget _summary(BuildContext context, ContiState s, YearReport r, YearClosing closing) {
     final c = context.conti;
-    Widget row(String label, int amount, {bool strong = false}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+    Widget row(List<Color>? dot, String label, int amount) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         children: [
-          Expanded(child: Text(label, style: strong ? const TextStyle(fontWeight: FontWeight.w600) : null)),
-          AmountText(amount, colored: false, sign: false, style: strong ? const TextStyle(fontWeight: FontWeight.w600) : null),
+          SizedBox(width: 18, child: dot == null ? null : GradientDot(colors: dot)),
+          Expanded(child: Text(label)),
+          AmountText(amount, colored: false, sign: false),
         ],
       ),
     );
     final accrual = r.debtorsEndTotal - r.debtorsStartTotal - r.creditorsEndTotal + r.creditorsStartTotal;
+    final link = TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: const Size(0, 32));
     return SectionCard(
       title: '${tr('Jahr', 'Year')} ${r.year}',
       trailing: _StatusPill(closing: closing),
+      padding: const EdgeInsets.all(24),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          CapsLabel(tr('Einkommen aus selbständiger Erwerbstätigkeit', 'Income from self-employment')),
-          const SizedBox(height: 6),
-          BigNumber(Money.format(r.businessIncome), size: 38),
-          const SizedBox(height: 8),
-          GradientBar(value: 1, colors: r.businessIncome >= 0 ? c.pink : c.sun, height: 4),
-          const SizedBox(height: 14),
-          row(tr('Einnahmen', 'Income'), r.incomeTotal + r.unbookedIncomeTotal),
-          row(tr('Ausgaben', 'Expenses'), -(r.expenseTotal + r.unbookedExpenseTotal)),
-          if (r.depreciationTotal != 0) row(tr('Abschreibungen', 'Depreciation'), -r.depreciationTotal),
-          if (r.allPrivateShares != 0) row(tr('Privatanteile', 'Private shares'), r.allPrivateShares),
-          if (accrual != 0) row(tr('Offene Rechnungen (Abgrenzung)', 'Unpaid invoices (accrual)'), accrual),
-          const Divider(height: 20),
-          row(tr('Geschäftsvermögen am 31.12.', 'Business assets on 31 Dec'), r.netAssetsEnd, strong: true),
+          row(c.mint, tr('Einnahmen', 'Income'), r.incomeTotal + r.unbookedIncomeTotal),
+          row(c.sun, tr('Ausgaben', 'Expenses'), -(r.expenseTotal + r.unbookedExpenseTotal)),
+          if (r.depreciationTotal != 0) row(c.sun, tr('Abschreibungen', 'Depreciation'), -r.depreciationTotal),
+          if (r.allPrivateShares != 0) row(c.pink, tr('Privatanteile', 'Private shares'), r.allPrivateShares),
+          if (accrual != 0) row(c.sky, tr('Offene Rechnungen (Abgrenzung)', 'Unpaid invoices (accrual)'), accrual),
+          const SizedBox(height: 10),
+          Divider(color: c.line, height: 1),
           const SizedBox(height: 16),
+          Text(tr('Einkommen aus selbständiger Erwerbstätigkeit', 'Income from self-employment'), style: TextStyle(color: c.muted)),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: SumUnderline(child: BigNumber(Money.format(r.businessIncome), size: 40)),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            tr('Geschäftsvermögen am 31.12.: ${Money.format(r.netAssetsEnd)}', 'Business assets on 31 Dec: ${Money.format(r.netAssetsEnd)}'),
+            style: TextStyle(color: c.muted, fontSize: 13),
+          ),
+          const SizedBox(height: 20),
           Wrap(
             spacing: 10,
             runSpacing: 10,
@@ -136,16 +171,6 @@ class _ClosingScreenState extends State<ClosingScreen> {
                 icon: Icons.picture_as_pdf_outlined,
                 onPressed: _busy ? null : () => _run(() => createClosingPdf(context, r.year)),
               ),
-              OutlinedButton.icon(
-                onPressed: _busy ? null : () => _run(() => exportYearFolder(context, r.year)),
-                icon: const Icon(Icons.folder_zip_outlined),
-                label: Text(tr('Jahresmappe (ZIP)', 'Year folder (ZIP)')),
-              ),
-              OutlinedButton.icon(
-                onPressed: _busy ? null : () => _run(() => exportClosingCsv(context, r.year)),
-                icon: const Icon(Icons.table_chart_outlined),
-                label: Text(tr('Tabelle (CSV)', 'Table (CSV)')),
-              ),
               if (closing.closed)
                 TextButton.icon(
                   onPressed: _busy ? null : () => _reopen(context, r.year),
@@ -154,21 +179,42 @@ class _ClosingScreenState extends State<ClosingScreen> {
                 )
               else
                 OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.onSurface,
+                    backgroundColor: c.cardHigh,
+                    side: BorderSide(color: c.line),
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                  ),
                   onPressed: _busy ? null : () => _close(context, s, r),
-                  icon: const Icon(Icons.lock_outline),
+                  icon: const Icon(Icons.lock_outline, size: 18),
                   label: Text(tr('Jahr abschliessen', 'Close year')),
                 ),
             ],
           ),
-          if (closing.pdfFile.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            TextButton.icon(
-              style: TextButton.styleFrom(padding: EdgeInsets.zero),
-              onPressed: () => _openLastPdf(context, s, closing),
-              icon: const Icon(Icons.description_outlined, size: 18),
-              label: Text(tr('Zuletzt erstelltes PDF öffnen', 'Open last PDF')),
-            ),
-          ],
+          const SizedBox(height: 12),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(tr('Ausserdem:', 'Also:'), style: TextStyle(color: c.muted, fontSize: 13)),
+              const SizedBox(width: 4),
+              TextButton(
+                style: link,
+                onPressed: _busy ? null : () => _run(() => exportYearFolder(context, r.year)),
+                child: Text(tr('Jahresmappe (ZIP)', 'Year folder (ZIP)')),
+              ),
+              TextButton(
+                style: link,
+                onPressed: _busy ? null : () => _run(() => exportClosingCsv(context, r.year)),
+                child: Text(tr('Tabelle (CSV)', 'Table (CSV)')),
+              ),
+              if (closing.pdfFile.isNotEmpty)
+                TextButton(
+                  style: link,
+                  onPressed: () => _openLastPdf(context, s, closing),
+                  child: Text(tr('Letztes PDF öffnen', 'Open last PDF')),
+                ),
+            ],
+          ),
         ],
       ),
     );
@@ -270,11 +316,20 @@ class _ClosingScreenState extends State<ClosingScreen> {
     final c = context.conti;
     final b = s.business;
     final allChecked = r.accounts.every((a) => closing.checkedAccounts.contains(a.account.id));
+    final checked = r.accounts.where((a) => closing.checkedAccounts.contains(a.account.id)).length;
+    // Fortschritt: jedes abgehakte Konto und der Kanton.
+    final total = r.accounts.length + 1;
+    final done = checked + (b.canton.isNotEmpty ? 1 : 0);
     return SectionCard(
       title: tr('Vorbereiten', 'Prepare'),
+      padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Text(tr('$done von $total erledigt', '$done of $total done'), style: TextStyle(color: c.muted, fontSize: 13)),
+          const SizedBox(height: 8),
+          GradientBar(value: done / total, colors: c.mint, height: 6),
+          const SizedBox(height: 20),
           _Step(
             done: allChecked && r.accounts.isNotEmpty,
             title: tr('Kontostände am 31.12. mit den Auszügen vergleichen', 'Compare balances on 31 Dec with the statements'),
@@ -340,14 +395,12 @@ class _ClosingScreenState extends State<ClosingScreen> {
                     icon: const Icon(Icons.storefront_outlined),
                     label: Text(tr('Mein Geschäft öffnen', 'Open my business')),
                   ),
-                SegmentedButton<bool>(
-                  segments: [
-                    ButtonSegment(value: true, label: Text(tr('Haupterwerb', 'Main occupation'))),
-                    ButtonSegment(value: false, label: Text(tr('Nebenerwerb', 'Side occupation'))),
-                  ],
-                  selected: {b.mainOccupation},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (v) => s.saveBusiness(s.business.copy()..mainOccupation = v.first),
+                GradientSegments<bool>(
+                  expand: false,
+                  items: [(true, tr('Haupterwerb', 'Main occupation')), (false, tr('Nebenerwerb', 'Side occupation'))],
+                  selected: b.mainOccupation,
+                  colorsOf: (_) => c.pink,
+                  onSelected: (v) => s.saveBusiness(s.business.copy()..mainOccupation = v),
                 ),
               ],
             ),
@@ -1155,24 +1208,16 @@ class _StatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.conti;
     final closed = closing.closed;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(99),
-        gradient: closed ? LinearGradient(colors: c.mint) : null,
-        border: closed ? null : Border.all(color: c.line),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(closed ? Icons.lock : Icons.edit_note, size: 15, color: closed ? Colors.white : c.muted),
-          const SizedBox(width: 5),
-          Text(
-            closed ? tr('abgeschlossen ${Day.short(closing.closedAt!.toLocal())}', 'closed ${Day.short(closing.closedAt!.toLocal())}') : tr('offen', 'open'),
-            style: TextStyle(fontSize: 12.5, color: closed ? Colors.white : c.muted, fontWeight: FontWeight.w600),
-          ),
-        ],
-      ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GradientDot(colors: closed ? c.mint : c.sun),
+        const SizedBox(width: 7),
+        Text(
+          closed ? tr('abgeschlossen ${Day.short(closing.closedAt!.toLocal())}', 'closed ${Day.short(closing.closedAt!.toLocal())}') : tr('offen', 'open'),
+          style: TextStyle(fontSize: 13, color: c.muted),
+        ),
+      ],
     );
   }
 }
@@ -1194,10 +1239,15 @@ class _Step extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            neutral ? Icons.radio_button_unchecked : (done ? Icons.check_circle : Icons.radio_button_unchecked),
-            color: done ? c.plus : c.muted,
-            size: 22,
+          Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: done && !neutral ? LinearGradient(colors: c.mint, begin: Alignment.topLeft, end: Alignment.bottomRight) : null,
+              border: done && !neutral ? null : Border.all(color: c.muted.withValues(alpha: 0.6), width: 1.5),
+            ),
+            child: done && !neutral ? const Icon(Icons.check, size: 16, color: Colors.white) : null,
           ),
           const SizedBox(width: 12),
           Expanded(

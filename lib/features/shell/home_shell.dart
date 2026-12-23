@@ -28,6 +28,9 @@ class ShellNav {
   static NavigatorState? get current => keys[index].currentState;
 }
 
+/// Platz der Einstellungen in der Navigation (der letzte).
+const settingsIndex = 5;
+
 /// Rahmen der App: Navigation unten (Handy) oder links (Surface).
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -104,15 +107,27 @@ class _HomeShellState extends State<HomeShell> {
             body: Row(
               children: [
                 NavigationRail(
-                  selectedIndex: _index,
+                  // Einstellungen stehen unten in der Leiste (wie bei Volti), nicht bei den Bereichen.
+                  selectedIndex: _index == settingsIndex ? null : _index,
                   onDestinationSelected: _go,
+                  trailingAtBottom: true,
+                  trailing: Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: _RailButton(
+                      icon: items[settingsIndex].$1,
+                      selectedIcon: items[settingsIndex].$2,
+                      label: items[settingsIndex].$3,
+                      selected: _index == settingsIndex,
+                      onTap: () => _go(settingsIndex),
+                    ),
+                  ),
                   // Am Logo verschiebt man das Fenster, doppelt antippen maximiert.
                   leading: const WindowDragArea(
                     child: Padding(padding: EdgeInsets.only(top: 12, bottom: 20), child: ContiMark(size: 40)),
                   ),
                   destinations: [
-                    for (final (icon, sel, label) in items)
-                      NavigationRailDestination(icon: Icon(icon), selectedIcon: Icon(sel), label: Text(label)),
+                    for (final (icon, sel, label) in items.take(settingsIndex))
+                      NavigationRailDestination(icon: Icon(icon), selectedIcon: GradientPillIcon(sel), label: Text(label)),
                   ],
                 ),
                 const VerticalDivider(width: 1),
@@ -130,11 +145,43 @@ class _HomeShellState extends State<HomeShell> {
             selectedIndex: _index,
             onDestinationSelected: _go,
             destinations: [
-              for (final (icon, sel, label) in items) NavigationDestination(icon: Icon(icon), selectedIcon: Icon(sel), label: label),
+              for (final (icon, sel, label) in items) NavigationDestination(icon: Icon(icon), selectedIcon: GradientPillIcon(sel, width: 60), label: label),
             ],
           ),
         );
       },
+    );
+  }
+}
+
+/// Einstellungen unten in der Leiste, gleich gestaltet wie die Bereiche oben.
+class _RailButton extends StatelessWidget {
+  const _RailButton({required this.icon, required this.selectedIcon, required this.label, required this.selected, required this.onTap});
+  final IconData icon, selectedIcon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final rail = NavigationRailTheme.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 72),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              selected ? GradientPillIcon(selectedIcon) : SizedBox(height: 32, child: Icon(icon, color: rail.unselectedIconTheme?.color)),
+              const SizedBox(height: 4),
+              Text(label, maxLines: 1, softWrap: false, style: selected ? rail.selectedLabelTextStyle : rail.unselectedLabelTextStyle),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

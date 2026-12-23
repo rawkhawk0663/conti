@@ -44,9 +44,13 @@ class Todos {
   /// Privatbezüge und Buchungen, die nicht in Auswertungen zählen, brauchen keinen.
   static List<Entry> missingReceipts(ContiState s, int year) =>
       s.entries
-          .where((e) => e.year == year && e.kind == EntryKind.expense && e.attachments.isEmpty && s.businessAmount(e) >= receiptLimit)
+          .where((e) => e.year == year && lacksReceipt(s, e))
           .toList()
         ..sort((a, b) => b.date.compareTo(a.date));
+
+  /// Geschäftliche Ausgabe ab [receiptLimit] ohne Beleg.
+  static bool lacksReceipt(ContiState s, Entry e) =>
+      e.kind == EntryKind.expense && e.attachments.isEmpty && s.businessAmount(e) >= receiptLimit;
 
   /// Jahre, deren fehlende Belege zählen: dieses und das letzte, solange sie offen sind.
   static List<int> receiptYears(ContiState s, {DateTime? today}) {

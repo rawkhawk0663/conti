@@ -89,16 +89,277 @@ class BigNumber extends StatelessWidget {
   );
 }
 
-/// Kleine Überschrift in Grossbuchstaben („EINNAHMEN“).
+/// Kleine Überschrift über einer Gruppe („Einnahmen“), in normaler Schreibweise.
 class CapsLabel extends StatelessWidget {
   const CapsLabel(this.text, {super.key});
   final String text;
 
   @override
   Widget build(BuildContext context) => Text(
-    text.toUpperCase(),
-    style: Theme.of(context).textTheme.labelSmall?.copyWith(color: context.conti.muted, letterSpacing: 1.2),
+    text,
+    style: TextStyle(color: context.conti.muted, fontSize: 12.5, fontWeight: FontWeight.w500, letterSpacing: 0),
   );
+}
+
+/// Doppelter Summenstrich unter einer Schlusszahl (Zeichen der Buchhalter),
+/// im Pink-Violett-Verlauf.
+class SumUnderline extends StatelessWidget {
+  const SumUnderline({super.key, required this.child, this.thickness = 2});
+  final Widget child;
+  final double thickness;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget line() => Container(
+      height: thickness,
+      decoration: BoxDecoration(gradient: LinearGradient(colors: context.conti.pink)),
+    );
+    return IntrinsicWidth(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [child, const SizedBox(height: 4), line(), SizedBox(height: thickness), line()],
+      ),
+    );
+  }
+}
+
+/// Kurzer Farbstrich über einer Kennzahl (zeigt die Bedeutung der Zahl).
+class GradientStrip extends StatelessWidget {
+  const GradientStrip({super.key, required this.colors, this.width = 24, this.height = 3});
+  final List<Color> colors;
+  final double width, height;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width,
+    height: height,
+    decoration: BoxDecoration(gradient: LinearGradient(colors: colors), borderRadius: BorderRadius.circular(height)),
+  );
+}
+
+/// Runder Farbpunkt mit Verlauf (Status, Legende).
+class GradientDot extends StatelessWidget {
+  const GradientDot({super.key, required this.colors, this.size = 8});
+  final List<Color> colors;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
+      shape: BoxShape.circle,
+    ),
+  );
+}
+
+/// Kachel mit Verlauf und weissem Symbol (z. B. Art einer Buchung).
+class GradientTile extends StatelessWidget {
+  const GradientTile({super.key, required this.colors, required this.icon, this.size = 38});
+  final List<Color> colors;
+  final IconData icon;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
+      borderRadius: BorderRadius.circular(size * 0.3),
+    ),
+    child: Icon(icon, size: size * 0.53, color: Colors.white),
+  );
+}
+
+/// Gewählter Punkt in der Leiste: Pille mit Pink-Violett-Verlauf, Symbol weiss.
+class GradientPillIcon extends StatelessWidget {
+  const GradientPillIcon(this.icon, {super.key, this.width = 56});
+  final IconData icon;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width,
+    height: 32,
+    decoration: BoxDecoration(
+      gradient: LinearGradient(colors: context.conti.pink),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Icon(icon, color: Colors.white, size: 22),
+  );
+}
+
+/// Umschalter mit Feldern nebeneinander; das gewählte Feld trägt einen Verlauf
+/// (Farbe nach Bedeutung, z. B. Ausgabe = Gelb-Pink).
+class GradientSegments<T> extends StatelessWidget {
+  const GradientSegments({
+    super.key,
+    required this.items,
+    required this.selected,
+    required this.onSelected,
+    required this.colorsOf,
+    this.expand = true,
+  });
+
+  final List<(T, String)> items;
+  final T selected;
+  final ValueChanged<T>? onSelected;
+  final List<Color> Function(T value) colorsOf;
+  final bool expand;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.conti;
+    final ink = Theme.of(context).colorScheme.onSurface;
+    Widget seg(T value, String label) {
+      final on = value == selected;
+      final child = Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(9),
+          onTap: onSelected == null ? null : () => onSelected!(value),
+          child: Ink(
+            decoration: BoxDecoration(
+              gradient: on ? LinearGradient(colors: colorsOf(value)) : null,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: on ? Colors.white : ink.withValues(alpha: 0.72),
+                    fontWeight: on ? FontWeight.w600 : FontWeight.w400,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return expand ? Expanded(child: child) : child;
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: c.cardHigh,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: c.line),
+      ),
+      child: Row(
+        mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+        children: [
+          for (final (i, (value, label)) in items.indexed) ...[if (i > 0) const SizedBox(width: 2), seg(value, label)],
+        ],
+      ),
+    );
+  }
+}
+
+/// Jahreskurve: Einkommen aufsummiert Monat für Monat (Pink-Violett) und
+/// gestrichelt der Weg zum Budget.
+class YearCurve extends StatelessWidget {
+  const YearCurve({super.key, required this.values, this.budget, this.height = 150});
+
+  /// Aufsummiertes Einkommen am Ende jedes Monats (1 bis 12 Werte).
+  final List<int> values;
+
+  /// Geplanter Gewinn fürs ganze Jahr (null = kein Budget).
+  final int? budget;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.conti;
+    return SizedBox(
+      height: height,
+      child: CustomPaint(
+        painter: _CurvePainter(values, budget, c.pink, c.line, c.muted, c.card),
+        size: Size.infinite,
+      ),
+    );
+  }
+}
+
+class _CurvePainter extends CustomPainter {
+  _CurvePainter(this.values, this.budget, this.colors, this.line, this.muted, this.card);
+  final List<int> values;
+  final int? budget;
+  final List<Color> colors;
+  final Color line, muted, card;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.isEmpty) return;
+    final all = [...values, ?budget, 0];
+    final maxV = all.reduce(math.max).toDouble();
+    final minV = all.reduce(math.min).toDouble();
+    final span = math.max(1.0, maxV - minV) * 1.08;
+    const pad = 6.0;
+    double x(int i) => pad + i * (size.width - 2 * pad) / 11;
+    double y(num v) => size.height - pad - (v - minV) / span * (size.height - 2 * pad);
+    final grid = Paint()..color = line;
+    canvas.drawLine(Offset(0, size.height - 0.5), Offset(size.width, size.height - 0.5), grid);
+    canvas.drawLine(Offset(0, size.height / 2), Offset(size.width, size.height / 2), grid);
+    if (minV < 0) canvas.drawLine(Offset(0, y(0)), Offset(size.width, y(0)), grid);
+
+    // Budget gestrichelt (von Hand, Flutter kennt keine Strichelung)
+    if (budget != null) {
+      final a = Offset(x(0), y(budget! / 12)), b = Offset(x(11), y(budget!));
+      final d = b - a;
+      final len = d.distance;
+      final dash = Paint()
+        ..color = muted
+        ..strokeWidth = 1.5;
+      for (var t = 0.0; t < len; t += 8) {
+        canvas.drawLine(a + d * (t / len), a + d * (math.min(t + 4, len) / len), dash);
+      }
+    }
+
+    final path = Path()..moveTo(x(0), y(values[0]));
+    for (var i = 1; i < values.length; i++) {
+      path.lineTo(x(i), y(values[i]));
+    }
+    final area = Path.from(path)
+      ..lineTo(x(values.length - 1), size.height)
+      ..lineTo(x(0), size.height)
+      ..close();
+    final rect = Offset.zero & size;
+    canvas.drawPath(
+      area,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [colors.first.withValues(alpha: 0.28), colors.last.withValues(alpha: 0)],
+        ).createShader(rect),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..shader = LinearGradient(colors: colors).createShader(rect)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..strokeJoin = StrokeJoin.round
+        ..strokeCap = StrokeCap.round,
+    );
+    final last = Offset(x(values.length - 1), y(values.last));
+    canvas.drawCircle(last, 6, Paint()..color = card);
+    canvas.drawCircle(last, 4.5, Paint()..color = colors.last);
+  }
+
+  @override
+  bool shouldRepaint(_CurvePainter old) =>
+      old.values.join() != values.join() || old.budget != budget || old.colors != colors || old.card != card;
 }
 
 /// Ring mit Farbverlauf, [value] 0..1.
@@ -220,7 +481,8 @@ class GradientButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = colors ?? context.conti.pink;
-    final onColor = Theme.of(context).brightness == Brightness.dark ? const Color(0xFF14081F) : Colors.white;
+    // Schrift auf Verläufen immer weiss (wie im Entwurf).
+    const onColor = Colors.white;
     final enabled = onPressed != null;
     return Opacity(
       opacity: enabled ? 1 : 0.45,
@@ -251,7 +513,8 @@ class GradientButton extends StatelessWidget {
   }
 }
 
-/// Schwebender Knopf unten rechts mit Verlauf (z. B. „+ Buchung“).
+/// Schwebender Knopf unten rechts mit Verlauf (z. B. „+ Buchung“), ohne Leuchten
+/// (Wunsch des Besitzers).
 class GradientFab extends StatelessWidget {
   const GradientFab({super.key, required this.label, required this.icon, required this.onPressed});
 
@@ -260,26 +523,20 @@ class GradientFab extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) {
-    final glow = context.conti.pink.last.withValues(alpha: 0.35);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(999),
-        boxShadow: [BoxShadow(color: glow, blurRadius: 24, offset: const Offset(0, 8))],
-      ),
-      child: GradientButton(label: label, icon: icon, onPressed: onPressed),
-    );
-  }
+  Widget build(BuildContext context) => GradientButton(label: label, icon: icon, onPressed: onPressed);
 }
 
 /// Monatsbalken: Einnahmen (Mint-Blau) und Ausgaben (Gelb-Pink) pro Monat.
 class MonthBars extends StatelessWidget {
-  const MonthBars({super.key, required this.income, required this.expenses, required this.labels, this.height = 160});
+  const MonthBars({super.key, required this.income, required this.expenses, required this.labels, this.height = 160, this.highlight});
 
   final List<int> income;
   final List<int> expenses;
   final List<String> labels;
   final double height;
+
+  /// Hervorgehobener Monat (0–11, z. B. der laufende); die anderen sind blasser.
+  final int? highlight;
 
   @override
   Widget build(BuildContext context) {
@@ -294,7 +551,9 @@ class MonthBars extends StatelessWidget {
           c.mint,
           c.sun,
           c.line,
-          Theme.of(context).textTheme.labelSmall!.copyWith(color: c.muted),
+          Theme.of(context).textTheme.labelSmall!.copyWith(color: c.muted, letterSpacing: 0),
+          highlight,
+          Theme.of(context).colorScheme.onSurface,
         ),
         size: Size.infinite,
       ),
@@ -303,12 +562,14 @@ class MonthBars extends StatelessWidget {
 }
 
 class _BarsPainter extends CustomPainter {
-  _BarsPainter(this.income, this.expenses, this.labels, this.inC, this.exC, this.line, this.labelStyle);
+  _BarsPainter(this.income, this.expenses, this.labels, this.inC, this.exC, this.line, this.labelStyle, this.highlight, this.ink);
   final List<int> income, expenses;
   final List<String> labels;
   final List<Color> inC, exC;
   final Color line;
   final TextStyle labelStyle;
+  final int? highlight;
+  final Color ink;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -321,7 +582,9 @@ class _BarsPainter extends CustomPainter {
     canvas.drawLine(Offset(0, chartH), Offset(size.width, chartH), Paint()..color = line);
     for (var i = 0; i < n; i++) {
       final x = slot * i + slot / 2;
-      void bar(double dx, int v, List<Color> colors) {
+      final dim = highlight != null && highlight != i;
+      void bar(double dx, int v, List<Color> base) {
+        final colors = dim ? [for (final c in base) c.withValues(alpha: 0.5)] : base;
         if (v <= 0) return;
         final h = math.max(3.0, chartH * (v / maxV));
         final r = RRect.fromRectAndCorners(
@@ -343,7 +606,10 @@ class _BarsPainter extends CustomPainter {
       bar(-barW * 0.65, income[i], inC);
       bar(barW * 0.65, expenses[i], exC);
       final tp = TextPainter(
-        text: TextSpan(text: labels[i], style: labelStyle),
+        text: TextSpan(
+          text: labels[i],
+          style: highlight == i ? labelStyle.copyWith(color: ink, fontWeight: FontWeight.w600) : labelStyle,
+        ),
         textDirection: TextDirection.ltr,
       )..layout();
       if (slot > tp.width + 2 || i.isEven) {
@@ -353,7 +619,8 @@ class _BarsPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BarsPainter old) => old.income != income || old.expenses != expenses || old.inC != inC;
+  bool shouldRepaint(_BarsPainter old) =>
+      old.income != income || old.expenses != expenses || old.inC != inC || old.highlight != highlight || old.ink != ink;
 }
 
 /// Kleines Conti-Zeichen: Quadrat mit Verlauf und einem „C“.

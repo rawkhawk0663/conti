@@ -13,7 +13,7 @@ env:
   FLUTTER_VERSION: "3.47.9"
   # Vorderer Teil der Versionsnummer. Die letzte Zahl ist die laufende Nummer
   # des Builds (zählt immer weiter, darauf verlässt sich die Update-Suche).
-  VERSION_PREFIX: "0.1"
+  VERSION_PREFIX: "0.2"
 
 concurrency:
   group: build-${{ github.ref }}

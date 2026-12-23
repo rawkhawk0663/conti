@@ -22,6 +22,23 @@ Future<void> openOrderEditor(BuildContext context, {Order? order, String? client
   );
 }
 
+/// Nächstes Abo anlegen: gleicher Kunde, gleiche Art, Positionen und Grösse.
+/// Das alte Abo merkt sich das neue (`followUpId`), damit die Erinnerung endet.
+Future<Order> createNextSubscription(ContiState s, Order old) async {
+  final next = Order(
+    id: newId(),
+    number: s.nextOrderNumber(),
+    title: old.title,
+    kind: old.kind,
+    clientId: old.clientId,
+    lessonsTotal: old.lessonsTotal,
+    items: [for (final i in old.items) OrderItem.fromJson({...i.toJson(), 'id': newId()})],
+  );
+  await s.saveOrder(next);
+  await s.saveOrder((s.order(old.id) ?? old).copy()..followUpId = next.id);
+  return next;
+}
+
 class OrderEditor extends StatefulWidget {
   const OrderEditor({super.key, this.order, this.clientId});
   final Order? order;
@@ -242,18 +259,8 @@ class _OrderEditorState extends State<OrderEditor> {
   Future<void> _nextSubscription() async {
     final s = ContiScope.read(context);
     if (!await _persist()) return;
-    final next = Order(
-      id: newId(),
-      number: s.nextOrderNumber(),
-      title: _o.title,
-      kind: _o.kind,
-      clientId: _o.clientId,
-      lessonsTotal: _o.lessonsTotal,
-      items: [for (final i in _o.items) OrderItem.fromJson({...i.toJson(), 'id': newId()})],
-    );
-    await s.saveOrder(next);
+    final next = await createNextSubscription(s, _o);
     _o.followUpId = next.id;
-    await s.saveOrder(_o);
     if (!mounted) return;
     await Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => OrderEditor(order: next)),

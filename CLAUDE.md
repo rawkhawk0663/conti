@@ -68,9 +68,9 @@ Geschrieben wird immer über eine Zwischendatei (`JsonFile`).
 ## Kunden und Aufträge (Paket 3)
 - Navigation (Wunsch des Besitzers): Übersicht, Buchungen, Kunden, Aufträge, **Produkte als eigener Punkt**, Einstellungen. Auf dem Handy zeigt die untere Leiste nur Symbole, ohne Beschriftung (Wunsch des Besitzers, sonst zu eng).
 - **Auftragsarten** (`OrderKind`, `auftragsarten.json`): frei anlegbar unter Einstellungen → Aufträge & Erinnerungen. Vorschläge mit festen IDs (`kind-gig`, `kind-abo`, …), angelegt bei der Einrichtung bzw. beim Laden, falls es noch nie `kind-…` gab (Grabsteine zählen, Gelöschtes kommt nicht zurück). `Order.kind` ist die ID; ältere Daten mit Namen stellt `_migrateOrderKinds` um (ID aus dem Namen `imp-kind-…`).
-- **Abos** (Wunsch des Besitzers): Art mit `subscription`, Grösse frei (`lessons` als Vorschlag, pro Auftrag `Order.lessonsTotal`, 1–200). Lektionen abhaken (`Order.sessions`, mit Datum) speichert sofort. Ist das Abo aufgebraucht: Mitteilung (`Reminders.subscriptionUsedUp`), Hinweis auf der Startseite (`usedUpSubscriptions`) und Knopf „Nächstes Abo anlegen“ (kopiert Kunde, Art, Positionen, Grösse; `followUpId` beendet die Erinnerung).
+- **Abos** (Wunsch des Besitzers): Art mit `subscription`, Grösse frei (`lessons` als Vorschlag, pro Auftrag `Order.lessonsTotal`, 1–200). Lektionen abhaken (`Order.sessions`, mit Datum) speichert sofort. Ist das Abo aufgebraucht: Mitteilung (`Reminders.subscriptionUsedUp`), Eintrag in „Zu erledigen“ (`usedUpSubscriptions`) und Knopf „Nächstes Abo anlegen“ (`createNextSubscription` in `order_editor.dart`: kopiert Kunde, Art, Positionen, Grösse; `followUpId` beendet die Erinnerung).
 - Auftragsnummern `<orderPrefix><Jahr>-<4 Ziffern>` (`nextOrderNumber`), änderbar.
-- **Aufgaben** mit Fristen-Ampel (`Urgency.of` in `core/deadlines.dart`, Regeln `Business.deadlineRules`, Tage einstellbar). Auf der Startseite (`_TasksCard`), in der Kundenkarte und unter „Alle“ (`TasksScreen`).
+- **Aufgaben** mit Fristen-Ampel (`Urgency.of` in `core/deadlines.dart`, Regeln `Business.deadlineRules`, Tage einstellbar). Unter „Zu erledigen“, in der Kundenkarte und in `TasksScreen`.
 - **Mitteilungen** (Wunsch des Besitzers: in der App *und* als Mitteilung): `lib/app/reminders.dart`, `flutter_local_notifications` **22.3.3** (23 verlangt AGP 9.1.1 und compileSdk 37, das passt nicht zu Flutter 3.47), `timezone`, `flutter_timezone`. Android und Windows. Geplant wird bei jeder Änderung alles neu (`Reminders.plan`, höchstens 60 in 90 Tagen): an jedem Ampel-Tag und am Fälligkeitstag zur gewählten Stunde (`reminderHour`, Standard 8). Android: Desugaring in `build.gradle.kts`, Empfänger im Manifest, Erlaubnis wird beim Start gefragt, ungenaue Planung (`inexactAllowWhileIdle`, keine Sonder-Erlaubnis). Windows: `WindowsInitializationSettings` mit fester GUID.
 - Seiten: `features/clients/` (Liste, Karte, Formular), `features/orders/` (Liste, Editor, Zeile, Stand-Farben), `features/products/`, `features/tasks/`, `features/settings/work_settings_page.dart`.
 
@@ -80,7 +80,7 @@ Geschrieben wird immer über eine Zwischendatei (`JsonFile`).
 - Schriften fürs PDF: feste Schnitte in `assets/fonts/pdf/` (`tool/make_pdf_fonts.py`): Roboto Slab (Standard, `InvoiceSettings.font = 'roboto-slab'`) oder Arimo (`'sans'`).
 - **Ablauf** (`invoicing.dart`, Knöpfe in `features/invoices/invoice_actions.dart`, Karte „Rechnung“ im Auftrag): „Rechnung stellen“ gleicht zuerst ab (damit kein anderes Gerät die Nummer schon hat), prüft (`Invoicing.problems`, sonst Hinweis mit „Mein Geschäft öffnen“ oder „Ohne QR-Zahlteil“), fragt Nummer (`nextNumber`: `<invoicePrefix><Jahr>-<4 Ziffern>`, doppelte werden abgelehnt), Datum und Frist. Das PDF liegt in `rechnungen/<jahr>/<nummer>.pdf` und wird nie verändert; „Neu erstellen“ legt eine neue Datei an (`-2`, `-3` …). „Zahlung erfassen“ bucht eine Einnahme mit der Rechnung als Beleg und setzt „bezahlt“. „Zahlungserinnerung“ erstellt ein eigenes PDF (`-erinnerung-<n>.pdf`), Daten in `Order.reminders`.
 - Der offene Auftrags-Editor übernimmt Änderungen von aussen (Rechnung, Zahlung, Abgleich) über `_absorbExternal`, sonst würde „Sichern“ sie überschreiben.
-- Überfällig (`Order.overdue`): rote Marke in der Liste, Karte „Offene Rechnungen“ auf der Startseite, Mitteilung am Tag nach der Frist.
+- Überfällig (`Order.overdue`): rote Marke in der Liste, Eintrag in „Zu erledigen“ mit „Erinnern“, Mitteilung am Tag nach der Frist.
 - Einstellungen → Rechnungen: Kürzel, Frist, Texte mit Platzhaltern (`{rechnungsnummer}`, `{name}`, `{firma}`, `{kunde}`, `{datum}`, `{fällig}`, `{auftrag}`), Schrift, Name im Zahlteil, Vorschau.
 - Import: Aufträge der früheren App mit Rechnungsnummer gelten als verrechnet; liegt das alte Rechnungs-PDF auf dem Gerät (alter Pfad oder neben dem Belegordner), wird es nach `rechnungen/` kopiert.
 - Teilen über `share_plus` 13.3.1 (`lib/app/files.dart`: `openFile`, `shareFile`, `saveCopy`, `openPdfBytes`).
@@ -95,12 +95,23 @@ Geschrieben wird immer über eine Zwischendatei (`JsonFile`).
 - **Jahresmappe (ZIP)** (`year_folder.dart`, Knopf im Abschluss): `1 Jahresabschluss <jahr>.pdf`, `2 Buchungen <jahr>.csv` (Spalte „Beleg in der Mappe“), `3 Belege/B001 <datum> <Ausgabe|Einnahme> <betrag> <text>.<endung>` (nummeriert nach Datum, mehrere Belege einer Buchung mit -a, -b), `4 Rechnungen/<nummer> <kunde>.pdf` und Zahlungserinnerungen, `Lies mich.txt`. Im Datenordner heissen Belege weiter nach ihrer ID (nie umbenennen: Abgleich und Aufbewahrung), die Mappe enthält lesbar benannte Kopien. Test mit Beispieljahr: `test/year_folder_test.dart` (mit `CONTI_EXAMPLE_DIR=<ordner>` legt er die Beispiel-Mappe dort ab).
 - **PDF** (`closing_pdf.dart`, Schrift wie die Rechnungen) in `abschluesse/<jahr>/abschluss-<jahr>.pdf`, nie überschrieben (`-2` …). **CSV** (`closing_csv.dart`): Strichpunkt, BOM, Beträge mit Punkt, eine Zeile pro Buchungsteil.
 - **Kantone** (`canton_forms.dart`): Luzern Formular S2 (S200, S204, S206/S208, S211–S214, S219, S220, S222, S230, S236–S238, S239, S240), S3 (S300–S302, S308, S309, S312 → Ziffer 430, S341, Bank-/Postkonten „G1“ ins Wertschriftenverzeichnis), Privat (S320, S322, S323, S328, S330, S331), Einkommen → Ziffer 110 (Haupterwerb) bzw. 114 (Nebenerwerb, `Business.mainOccupation`). Nummern aus der Wegleitung 2026; die Rückseite von S2 (S221–S246) steht dort nicht vollständig, darum der Hinweis zum Prüfen. Andere Kantone: nur die allgemeine Aufstellung.
-- Seite `features/closing/closing_screen.dart` (aus Einstellungen und der Karte „Steuern und Abschluss“ auf der Startseite). Die Karte zeigt die Rücklage für Steuern/AHV (`Business.taxReservePercent`, Standard 25 %) und im ersten Halbjahr den offenen Abschluss des Vorjahres.
+- Seite `features/closing/closing_screen.dart` (aus Einstellungen und dem Knopf „Jahresabschluss“ im Kopf der Startseite). Der Kopf zeigt die Rücklage für Steuern/AHV (`Business.taxReservePercent`, Standard 25 %, antippen ändert), im ersten Halbjahr steht der offene Abschluss des Vorjahres in „Zu erledigen“.
 
 ## Budget
 - Pro Jahr (`budgets.json`, `Budget`, ID `budget-<jahr>`, Zeilen `BudgetLine`: Kategorie, Betrag pro Jahr oder pro Monat). Einnahmen-Kategorie = Ziel, Ausgaben-Kategorie = Rahmen; eine Oberkategorie zählt mit ihren Unterkategorien. Privatbezüge/-einlagen und „nicht in Auswertungen“ zählen nicht.
 - Rechnung `lib/core/budget/budget_report.dart` (`BudgetReport.compute`, getestet in `test/budget_test.dart`): bisher, erwartet bis heute (Anteil des Jahres), Hochrechnung (erst ab einem Monat), Ampel `BudgetState` (Einnahmen: ≥ 90 % des erwarteten Stands gut, ≥ 75 % knapp; Ausgaben: ≤ erwartet gut, ≤ 115 % knapp, über dem Jahresrahmen überschritten).
-- Seite `features/budget/budget_screen.dart` (Karte „Budget“ auf der Startseite, Einstellungen → Budget): Zeilen mit Balken und Strich für „heute“, „Aus dem Vorjahr übernehmen“ (dessen Budget, sonst die Vorjahreszahlen pro Oberkategorie, aufgerundet auf CHF 50), Kontextmenü mit Löschen und Rückgängig.
+- Seite `features/budget/budget_screen.dart` (Knopf „Budget“ im Kopf der Startseite, Karte „Budget“ sobald es eines gibt, Einstellungen → Budget): Zeilen mit Balken und Strich für „heute“, „Aus dem Vorjahr übernehmen“ (dessen Budget, sonst die Vorjahreszahlen pro Oberkategorie, aufgerundet auf CHF 50), Kontextmenü mit Löschen und Rückgängig.
+
+## Startseite und „Zu erledigen“ (Wunsch des Besitzers, nach dem Vorschlag zum Aussehen)
+- **Kopf** (`_HeroCard` in `features/overview/overview_screen.dart`): eine einzige Zahl fürs Jahr, das Einkommen wie im Abschluss (`YearReport.businessIncome`, mit offenen Rechnungen, Abschreibungen, Privatanteilen; weicht es von Einnahmen − Ausgaben ab, steht ein Satz dazu). Daneben Rücklage für Steuern/AHV, Hochrechnung (laufendes Jahr ab einem Monat: Einkommen ÷ vergangener Teil des Jahres, auf CHF 10 gerundet, darunter das geplante Budget) und was Kunden schulden. Knöpfe „Jahresabschluss“ und „Budget“. Darunter: Computer zwei Spalten (Monate, Budget, Kategorien | Zu erledigen, Konten, Letzte Buchungen), Handy in der Reihenfolge Kopf, Zu erledigen, Budget, Monate, Konten, Kategorien, Letzte Buchungen. Die Karte „Budget“ erscheint nur mit Budget.
+- **Zu erledigen** (`core/todo.dart`, `Todos.compute`, getestet in `test/todo_test.dart`; Oberfläche `features/todo/todo_screen.dart`: `TodoCard`, `TodoScreen`, `TodoRow`, `MissingReceiptsScreen`): überfällige Rechnungen (nach einer Zahlungserinnerung 10 Tage Ruhe, `Todos.reminderWait`), aufgebrauchte Abos, Aufgaben nach Ampel, Ausgaben ohne Beleg und im ersten Halbjahr der offene Abschluss des Vorjahres. Stufen `TodoLevel`: jetzt (rot), bald (Ampel), später, warten auf Zahlung (nur auf der ganzen Seite). Jede Zeile hat ihren Knopf (Erinnern, Nächstes Abo, Erledigt, Ansehen, Öffnen) und ein Kontextmenü.
+- **Fehlende Belege** (`Todos.missingReceipts`): geschäftliche Ausgaben ab CHF 20 (`Todos.receiptLimit`) ohne Beleg, im laufenden und im letzten Jahr, solange das Jahr offen ist. Privatbezüge und „nicht in Auswertungen“ zählen nicht.
+
+## Schnell erfassen (Handy)
+- „Buchung“ ruft `newEntry` (`features/entries/quick_entry.dart`): auf Android/iOS mit kürzerer Seite unter 600 Punkten das Blatt `QuickEntrySheet`, sonst und bei Umbuchungen das ganze Formular.
+- Blatt: Ausgabe/Einnahme, Datum, Betrag mit eigenen Zahlentasten (verschwinden, solange das Textfeld offen ist; auf den Betrag tippen holt sie zurück), Text, Kategorien als Knöpfe (Vorschlag plus die häufigsten der letzten 12 Monate, „Andere …“), Konto, Beleg (Scanner, sonst Foto), „Alle Angaben“ (übergibt alles an `openEntryEditor(entry:, isNew: true, added:)`), „Sichern“.
+- Kategorie-Vorschlag (`core/category_hints.dart`, `CategoryHints.suggest`): jüngste Buchung gleicher Art, deren Text ein Wort ab 3 Buchstaben teilt (Wortanfang genügt). Wird eine Kategorie von Hand gewählt, schlägt Conti nichts mehr vor. Nur aus den eigenen Daten.
+- Scannen und Foto für beide Wege: `scanReceipt`, `takeReceiptPhoto` in `entry_editor.dart`. Abgebrochen: schon kopierte Belege werden wieder gelöscht.
 
 ## Import aus der früheren App
 `lib/core/import/legacy_import.dart`. Die Datei hat `entries`, `clients`, `products`, `orders`, `tasks`, `company`, `invoiceSettings`, `taskSettings`. Beträge dort in Franken (`double`), `expenseItems` mit einem Eintrag = Unterkategorie, mit mehreren = Aufteilung. Die alte App kennt keine Konten: Beim Import wählt man eines. Belege stehen nur als `storedFileName` (z. B. `2026/…pdf`) drin, die Dateien sucht der Import im gewählten Ordner (direkt oder nach Dateiname). Logo und Unterschrift sind Daten-URLs (SVG). Platzhalter `{deinName}` → `{name}`, `{invoiceNumber}` → `{rechnungsnummer}`. Strasse und Hausnummer werden getrennt (`splitStreet`).
@@ -109,7 +120,7 @@ Geschrieben wird immer über eine Zwischendatei (`JsonFile`).
 ```
 lib/
   app/        l10n, Theme (ContiColors), Updater, Fehlerprotokoll, Version
-  core/       money, dates, swiss (IBAN, Kantone), device_settings, backup, conti_state (ContiScope)
+  core/       money, dates, swiss (IBAN, Kantone), device_settings, backup, conti_state (ContiScope), todo, category_hints
     model/    synced (mergeById), entry, account, category, business, crm (Client, Product, Order, Task), closing (Abschluss, Anlagen), budget
     store/    json_file, data_store
     import/   legacy_import
@@ -117,7 +128,7 @@ lib/
     invoice/  swiss_qr, invoice_pdf, invoicing
     closing/  depreciation, year_report, canton_forms, closing_pdf, closing_csv, year_folder
     budget/   budget_report
-  features/   shell, overview, entries, clients, orders, invoices, closing, budget, products, tasks, settings, import, setup, sync
+  features/   shell, overview, todo, entries, clients, orders, invoices, closing, budget, products, tasks, settings, import, setup, sync
   widgets/    visuals
 ```
 

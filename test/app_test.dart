@@ -7,6 +7,7 @@ import 'package:conti/core/model/category.dart';
 import 'package:conti/core/model/entry.dart';
 import 'package:conti/features/closing/closing_screen.dart';
 import 'package:conti/features/entries/entry_editor.dart';
+import 'package:conti/features/entries/quick_entry.dart';
 import 'package:conti/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -143,6 +144,48 @@ void main() {
     await tester.tap(find.text('Übersicht').first);
     await tester.pumpAndSettle();
     expect(find.text('Neue Buchung'), findsNothing);
+    await tester.runAsync(() => dir.delete(recursive: true));
+  });
+
+  testWidgets('Schnell erfassen: Zahlentasten, Kategorie aus dem Text, sichern', (tester) async {
+    tester.view.physicalSize = const Size(400, 860);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final dir = await tester.runAsync(() => Directory.systemTemp.createTemp('conti-quick-'));
+    final s = ContiState(dir!.path);
+    await tester.runAsync(() async {
+      await s.load();
+      await s.mergeIn(categories: DefaultCategories.build(english: false));
+      await s.saveAccount(Account(id: 'bank', name: 'Testbank', openingDate: DateTime(DateTime.now().year, 1, 1)));
+      await s.saveEntry(
+        Entry(id: 'a', date: DateTime.now(), kind: EntryKind.expense, amount: 2200, text: 'Saiten Musikhaus', accountId: 'bank', categoryId: 'cat-ex-material'),
+      );
+      await s.finishSetup();
+    });
+    L10n.language.value = AppLanguage.de;
+    await tester.pumpWidget(ContiApp(state: s));
+    await tester.pumpAndSettle();
+    showQuickEntry(tester.element(find.byType(Scaffold).last));
+    await tester.pumpAndSettle();
+    for (final k in ['3', '6', '.', '8', '0', '5']) {
+      await tester.tap(find.text(k).last);
+      await tester.pump();
+    }
+    expect(find.text('36.80'), findsOneWidget); // höchstens zwei Stellen nach dem Punkt
+    await tester.enterText(find.byType(TextField), 'Saiten');
+    await tester.pump();
+    expect(find.text('Material ✓'), findsOneWidget);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Sichern'));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pumpAndSettle();
+    final saved = s.entries.where((e) => e.id != 'a').single;
+    expect(saved.amount, 3680);
+    expect(saved.categoryId, 'cat-ex-material');
+    expect(saved.text, 'Saiten');
     await tester.runAsync(() => dir.delete(recursive: true));
   });
 }

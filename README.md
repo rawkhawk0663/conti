@@ -16,10 +16,12 @@ Conti ist ein Kassenbuch („Milchbüechli“) für Einzelfirmen und Selbständi
 ## Was Conti heute kann
 
 - **Buchungen erfassen:** Einnahmen, Ausgaben und Umbuchungen zwischen eigenen Konten, mit Datum, Text, Konto und Kategorie. Eine Quittung lässt sich auf mehrere Kategorien aufteilen.
+- **Schnell erfassen auf dem Handy:** Ein Blatt mit Zahlentasten, deinen häufigsten Kategorien als Knöpfe, Konto und „Beleg scannen“. Conti schlägt die Kategorie aus dem Text vor, gelernt aus deinen bisherigen Buchungen („Saiten“ → Material). „Alle Angaben“ öffnet das ganze Formular.
 - **Konten** wie Bank, PostFinance, Bargeld und TWINT, mit Anfangsbestand und aktuellem Saldo.
 - **Kategorien** für Selbständige, fertig eingerichtet und änderbar, auch mit Unterkategorien (z. B. Spesen → Fahrspesen).
 - **Belege** an jede Buchung hängen: auf dem Handy **scannen** (Conti erkennt den Rand der Quittung, zieht sie gerade und macht ein PDF, auch mit mehreren Seiten) oder fotografieren, am Computer PDF oder Bild wählen.
-- **Übersicht:** Gewinn des Jahres, Einnahmen und Ausgaben, Monatsbalken, Summen pro Kategorie, Kontostände.
+- **Übersicht:** Oben gross das Einkommen des Jahres, gleich gerechnet wie im Jahresabschluss. Daneben, wie viel du für Steuern und AHV zurücklegen solltest (Prozentsatz einstellbar), die Hochrechnung aufs ganze Jahr und was Kunden dir noch schulden. Darunter Monatsbalken, Budget, Summen pro Kategorie, Kontostände und die letzten Buchungen.
+- **Zu erledigen:** Überfällige Rechnungen, aufgebrauchte Abos, Aufgaben, Ausgaben ohne Beleg (ab CHF 20) und ein offener Jahresabschluss stehen in einer Liste, die dringendsten zuerst. Jede Zeile hat gleich den passenden Knopf: Erinnern, Nächstes Abo, Erledigt, Ansehen.
 - **Suchen und filtern** nach Jahr, Art, Konto, Kategorie und Text.
 - **Kunden** mit Adresse, Kontakt und Notizen. Die Kundenkarte zeigt Aufträge, Aufgaben, Buchungen und den offenen Betrag.
 - **Produkte** mit Preis und Einheit (pauschal, pro Stunde, pro Lektion, pro Stück).
@@ -32,8 +34,7 @@ Conti ist ein Kassenbuch („Milchbüechli“) für Einzelfirmen und Selbständi
 - **Abschreibungen:** Eine grössere Anschaffung (Instrument, Verstärker, Laptop) markierst du in der Buchung als „Anschaffung“. Conti schreibt sie jedes Jahr ab, nach den Sätzen der Steuerverwaltung.
 - **Privatanteile** für Auto (pauschal 0,9 % pro Monat), Handy oder Internet, dazu privat bezahlte Geschäftskosten wie ein Arbeitszimmer. Für Geld zwischen Geschäft und Privat gibt es die Kategorien „Privatbezug“ und „Privateinlage“.
 - **Budget:** Ziele für Einnahmen und Rahmen für Ausgaben pro Kategorie, pro Jahr oder pro Monat. Balken zeigen, wo du stehst und wo du heute stehen solltest, mit Ampel und Hochrechnung aufs Jahr. Mit einem Knopf aus dem Vorjahr übernehmen.
-- **Für Steuern zurücklegen:** Die Startseite zeigt, wie viel du ungefähr zur Seite legen solltest (Prozentsatz einstellbar).
-- **Aufgaben** mit Frist und Farb-Ampel (gelb, orange, rot), auf der Startseite und in der Kundenkarte, dazu **Erinnerungen als Mitteilung** auf Android und Windows.
+- **Aufgaben** mit Frist und Farb-Ampel (gelb, orange, rot), unter „Zu erledigen“ und in der Kundenkarte, dazu **Erinnerungen als Mitteilung** auf Android und Windows.
 - **Mein Geschäft:** Name, Adresse, IBAN (mit Prüfung, erkennt QR-IBAN), Logo, Unterschrift, Kanton. Jede Person richtet ihr eigenes Geschäft ein, nichts davon steht im Programm.
 - **Import** aus der früheren Buchhaltungs-App (Datei `.json`), mit Vorschau. Ein zweiter Import erzeugt nichts doppelt.
 - **Abgleich über Dropbox** zwischen Windows und Android: beim Start, alle zwei Minuten und kurz nach jeder Änderung. Was zwei Geräte ohne Netz erfassen, wird zusammengeführt. Die Daten liegen in deiner Dropbox im Ordner „Apps“.

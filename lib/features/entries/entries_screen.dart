@@ -9,6 +9,7 @@ import '../../core/money.dart';
 import '../../widgets/visuals.dart';
 import '../sync/sync_page.dart';
 import 'entry_editor.dart';
+import 'quick_entry.dart';
 import 'entry_tile.dart';
 
 /// Alle Buchungen, nach Monat gruppiert, mit Suche und Filtern.
@@ -82,7 +83,7 @@ class _EntriesScreenState extends State<EntriesScreen> {
       floatingActionButton: GradientFab(
         label: tr('Buchung', 'Entry'),
         icon: Icons.add,
-        onPressed: () => openEntryEditor(context, kind: _kind),
+        onPressed: () => newEntry(context, kind: _kind),
       ),
       body: Column(
         children: [

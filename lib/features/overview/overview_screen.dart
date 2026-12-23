@@ -8,15 +8,14 @@ import '../../core/model/entry.dart';
 import '../../core/money.dart';
 import '../../widgets/visuals.dart';
 import '../entries/entry_editor.dart';
+import '../entries/quick_entry.dart';
 import '../sync/sync_page.dart';
 import '../entries/entry_tile.dart';
-import '../orders/order_editor.dart';
-import '../orders/order_widgets.dart';
 import '../../core/model/crm.dart';
-import '../tasks/tasks.dart';
 import '../closing/closing_screen.dart';
 import '../budget/budget_screen.dart';
 import '../../core/budget/budget_report.dart';
+import '../todo/todo_screen.dart';
 
 /// Startseite: Gewinn des Jahres, Konten, Monate, letzte Buchungen.
 class OverviewScreen extends StatefulWidget {
@@ -35,27 +34,16 @@ class _OverviewScreenState extends State<OverviewScreen> {
     final s = ContiScope.of(context);
     final years = s.years;
     final year = _year != null && years.contains(_year) ? _year! : years.first;
-    final income = s.incomeOf(year);
-    final expenses = s.expensesOf(year);
-    final profit = income - expenses;
     final name = s.business.displayName;
 
-    final cards = <Widget>[
-      _ProfitCard(
-        year: year,
-        income: income,
-        expenses: expenses,
-        profit: profit,
-      ),
-      _AccountsCard(),
-      _MonthsCard(year: year),
-      _CategoriesCard(year: year),
-      _RecentCard(onShowAll: widget.onShowEntries),
-      const _TasksCard(),
-      const _InvoicesCard(),
-      _ClosingCard(year: year),
-      _BudgetCard(year: year),
-    ];
+    final hasBudget = s.budgetOf(year).lines.isNotEmpty;
+    final hero = _HeroCard(year: year);
+    final todo = const TodoCard();
+    final months = _MonthsCard(year: year);
+    final accounts = _AccountsCard();
+    final categories = _CategoriesCard(year: year);
+    final recent = _RecentCard(onShowAll: widget.onShowEntries);
+    final budget = hasBudget ? _BudgetCard(year: year) : null;
 
     return Scaffold(
       appBar: AppBar(
@@ -82,56 +70,36 @@ class _OverviewScreenState extends State<OverviewScreen> {
       floatingActionButton: GradientFab(
         label: tr('Buchung', 'Entry'),
         icon: Icons.add,
-        onPressed: () => openEntryEditor(context),
+        onPressed: () => newEntry(context),
       ),
       body: LayoutBuilder(
         builder: (context, box) {
           final wide = box.maxWidth >= 900;
           final pad = EdgeInsets.fromLTRB(16, 8, 16, 110);
+          List<Widget> spaced(List<Widget?> xs) => [
+            for (final (i, x) in xs.nonNulls.indexed) ...[if (i > 0) const SizedBox(height: 14), x],
+          ];
           if (!wide) {
-            return ListView.separated(
+            // Handy: zuerst die Jahreszahl und was zu tun ist.
+            return ListView(
               padding: pad,
-              itemCount: cards.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 14),
-              // Handy: Aufgaben gleich nach dem Gewinn.
-              itemBuilder: (_, i) => cards[const [0, 8, 7, 6, 5, 1, 2, 3, 4][i]],
+              children: spaced([hero, todo, budget, months, accounts, categories, recent]),
             );
           }
-          // Zwei Spalten: links die Zahlen, rechts Konten und Letzte Buchungen.
+          // Oben die Jahreszahl über die ganze Breite, darunter zwei Spalten.
           return SingleChildScrollView(
             padding: pad,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Column(
               children: [
-                Expanded(
-                  flex: 3,
-                  child: Column(
-                    children: [
-                      cards[0],
-                      const SizedBox(height: 14),
-                      cards[8],
-                      const SizedBox(height: 14),
-                      cards[7],
-                      const SizedBox(height: 14),
-                      cards[2],
-                      const SizedBox(height: 14),
-                      cards[3],
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  flex: 2,
-                  child: Column(
-                    children: [
-                      cards[6],
-                      cards[5],
-                      const SizedBox(height: 14),
-                      cards[1],
-                      const SizedBox(height: 14),
-                      cards[4],
-                    ],
-                  ),
+                hero,
+                const SizedBox(height: 14),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 3, child: Column(children: spaced([months, budget, categories]))),
+                    const SizedBox(width: 14),
+                    Expanded(flex: 2, child: Column(children: spaced([todo, accounts, recent]))),
+                  ],
                 ),
               ],
             ),
@@ -142,104 +110,203 @@ class _OverviewScreenState extends State<OverviewScreen> {
   }
 }
 
-class _ProfitCard extends StatelessWidget {
-  const _ProfitCard({
-    required this.year,
-    required this.income,
-    required this.expenses,
-    required this.profit,
-  });
-  final int year, income, expenses, profit;
+/// Kopf der Startseite: das Einkommen des Jahres (gleich gerechnet wie im
+/// Jahresabschluss), daneben Rücklage, Hochrechnung und was Kunden schulden.
+class _HeroCard extends StatelessWidget {
+  const _HeroCard({required this.year});
+  final int year;
 
   @override
   Widget build(BuildContext context) {
+    final s = ContiScope.of(context);
     final c = context.conti;
-    final ratio = income <= 0 ? 0.0 : (profit / income).clamp(0.0, 1.0);
-    final maxV = income > expenses ? income : expenses;
-    return SectionCard(
-      title: tr('Jahr $year', 'Year $year'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    final today = Day.today();
+    final current = year == today.year;
+    final closed = s.isYearClosed(year);
+    final r = s.reportOf(year);
+    final income = s.incomeOf(year);
+    final expenses = s.expensesOf(year);
+    final value = r.businessIncome;
+    final percent = s.business.taxReservePercent;
+    final reserve = value <= 0 ? 0 : (value * percent / 100).round();
+    final budget = s.budgetReportOf(year);
+    final owed = s.orders.where((o) => o.status == OrderStatus.invoiced).fold(0, (a, o) => a + o.total);
+
+    Widget figure(String label, String number, {String? note, VoidCallback? onTap, Color? color}) => InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label, style: TextStyle(color: c.muted, fontSize: 13)),
+            Text(
+              number,
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w300, color: color, fontFeatures: const [FontFeature.tabularFigures()]),
+            ),
+            if (note != null) Text(note, style: TextStyle(color: c.muted, fontSize: 12)),
+          ],
+        ),
+      ),
+    );
+
+    final figures = <Widget>[
+      if (!closed)
+        figure(
+          tr('Zurücklegen ($percent %)', 'Set aside ($percent%)'),
+          Money.format(reserve),
+          note: tr('für Steuern und AHV', 'for taxes and AHV'),
+          onTap: () => _editPercent(context, s),
+        ),
+      // Hochrechnung fürs ganze Jahr bei gleichem Tempo (erst nach einem Monat).
+      if (current && budget.elapsed >= 1 / 12)
+        figure(
+          tr('Hochrechnung', 'Forecast'),
+          Money.format((value / budget.elapsed / 1000).round() * 1000), // auf 10 Franken gerundet
+          note: budget.rows.isEmpty
+              ? tr('bei gleichem Tempo', 'at the same pace')
+              : tr('Budget ${Money.format(budget.plannedProfit)}', 'Budget ${Money.format(budget.plannedProfit)}'),
+          onTap: () => openBudgetScreen(context, year: year),
+        ),
+      if (owed > 0)
+        figure(
+          tr('Kunden schulden', 'Clients owe'),
+          Money.format(owed),
+          note: tr('offene Rechnungen', 'open invoices'),
+          onTap: () => openTodoScreen(context),
+        ),
+    ];
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: c.line),
+        color: c.card,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.alphaBlend(c.pink.first.withValues(alpha: 0.13), c.card),
+            Color.alphaBlend(c.pink.last.withValues(alpha: 0.06), c.card),
+          ],
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(22, 20, 22, 10),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final main = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              GradientRing(
-                value: ratio,
-                colors: c.pink,
-                label: income <= 0 ? '–' : '${(ratio * 100).round()}%',
+              Text(
+                current
+                    ? tr('Einkommen $year bis heute', 'Income $year so far')
+                    : tr('Einkommen $year', 'Income $year'),
+                style: TextStyle(color: c.muted),
               ),
-              const SizedBox(width: 20),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    BigNumber(Money.format(profit)),
-                    const SizedBox(height: 6),
-                    Text(
-                      profit >= 0
-                          ? tr('Gewinn in CHF', 'Profit in CHF')
-                          : tr('Verlust in CHF', 'Loss in CHF'),
-                      style: TextStyle(color: c.muted),
-                    ),
-                  ],
+              const SizedBox(height: 6),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: BigNumber(Money.format(value), size: box.maxWidth >= 600 ? 52 : 42),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                tr('Einnahmen ${Money.format(income)} · Ausgaben ${Money.format(expenses)}', 'Income ${Money.format(income)} · Expenses ${Money.format(expenses)}'),
+                style: TextStyle(color: c.muted, fontSize: 13),
+              ),
+              if (value != income - expenses)
+                Text(
+                  tr(
+                    'Mit offenen Rechnungen, Abschreibungen und Privatanteilen, wie im Abschluss.',
+                    'Including open invoices, depreciation and private shares, as in the annual accounts.',
+                  ),
+                  style: TextStyle(color: c.muted, fontSize: 12),
                 ),
+            ],
+          );
+          final links = Wrap(
+            spacing: 4,
+            children: [
+              TextButton.icon(
+                onPressed: () => openClosingScreen(context, year: year),
+                icon: Icon(closed ? Icons.lock_outline : Icons.fact_check_outlined, size: 18),
+                label: Text(closed ? tr('Abgeschlossen', 'Closed') : tr('Jahresabschluss', 'Annual accounts')),
+              ),
+              TextButton.icon(
+                onPressed: () => openBudgetScreen(context, year: year),
+                icon: const Icon(Icons.track_changes_outlined, size: 18),
+                label: Text(budget.rows.isEmpty ? tr('Budget anlegen', 'Create budget') : tr('Budget', 'Budget')),
               ),
             ],
-          ),
-          const SizedBox(height: 22),
-          _BarRow(
-            label: tr('Einnahmen', 'Income'),
-            value: income,
-            max: maxV,
-            colors: c.mint,
-          ),
-          const SizedBox(height: 14),
-          _BarRow(
-            label: tr('Ausgaben', 'Expenses'),
-            value: expenses,
-            max: maxV,
-            colors: c.sun,
-          ),
-        ],
+          );
+          final wide = box.maxWidth >= 760;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (wide)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(child: main),
+                    const SizedBox(width: 20),
+                    for (final f in figures) Padding(padding: const EdgeInsets.only(left: 14), child: f),
+                  ],
+                )
+              else ...[
+                main,
+                if (figures.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  Wrap(spacing: 14, runSpacing: 8, children: figures),
+                ],
+              ],
+              const SizedBox(height: 8),
+              Align(alignment: Alignment.centerLeft, child: Transform.translate(offset: const Offset(-8, 0), child: links)),
+            ],
+          );
+        },
       ),
     );
   }
 }
 
-class _BarRow extends StatelessWidget {
-  const _BarRow({
-    required this.label,
-    required this.value,
-    required this.max,
-    required this.colors,
-  });
-  final String label;
-  final int value, max;
-  final List<Color> colors;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(child: CapsLabel(label)),
-            Text(
-              Money.format(value),
-              style: TextStyle(
-                color: context.conti.muted,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
+/// Wie viel Prozent für Steuern und AHV zurücklegen.
+Future<void> _editPercent(BuildContext context, ContiState s) async {
+    var v = s.business.taxReservePercent.toDouble();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text(tr('Wie viel zurücklegen?', 'How much to set aside?')),
+          content: SizedBox(
+            width: 400,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr(
+                    'Selbständige zahlen Einkommenssteuern und AHV selbst. Viele legen 20 bis 30 % vom Gewinn zur Seite. Die genaue Höhe hängt von Kanton, Gemeinde und Familie ab.',
+                    'As a self-employed person you pay income tax and AHV yourself. Many set aside 20 to 30% of the profit. The exact amount depends on canton, municipality and family.',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text('${v.round()} %', style: Theme.of(context).textTheme.headlineSmall),
+                Slider(value: v, min: 5, max: 50, divisions: 45, onChanged: (x) => setState(() => v = x)),
+              ],
             ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Abbrechen', 'Cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('Sichern', 'Save'))),
           ],
         ),
-        const SizedBox(height: 7),
-        GradientBar(value: max <= 0 ? 0 : value / max, colors: colors),
-      ],
+      ),
     );
+    if (ok == true) await s.saveBusiness(s.business.copy()..taxReservePercent = v.round());
   }
-}
+
 
 class _AccountsCard extends StatelessWidget {
   @override
@@ -430,288 +497,11 @@ class _RecentCard extends StatelessWidget {
   }
 }
 
-/// Offene Aufgaben mit Ampel und aufgebrauchte Abos.
-class _TasksCard extends StatelessWidget {
-  const _TasksCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final s = ContiScope.of(context);
-    final c = context.conti;
-    final open = s.openTasks;
-    final abos = s.usedUpSubscriptions;
-    return SectionCard(
-      title: tr('Aufgaben', 'Tasks'),
-      trailing: TextButton(
-        onPressed: () => Navigator.of(context)
-            .push(MaterialPageRoute<void>(builder: (_) => const TasksScreen())),
-        child: Text(
-          open.isEmpty
-              ? tr('Öffnen', 'Open')
-              : tr('Alle (${open.length})', 'All (${open.length})'),
-        ),
-      ),
-      padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final o in abos)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: () => openOrderEditor(context, order: o),
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    gradient: LinearGradient(
-                      colors: [
-                        for (final x in c.sun) x.withValues(alpha: 0.16),
-                      ],
-                    ),
-                    border: Border.all(
-                      color: c.sun.last.withValues(alpha: 0.6),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.autorenew, color: c.sun.last),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              tr('Abo aufgebraucht', 'Lesson pack used up'),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            Text(
-                              '${s.client(o.clientId)?.displayName ?? o.title} · ${o.lessonsUsed}/${o.lessonsTotal}',
-                              style: TextStyle(color: c.muted, fontSize: 13),
-                            ),
-                          ],
-                        ),
-                      ),
-                      SubscriptionDots(order: o, size: 8),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          if (open.isEmpty && abos.isEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: Text(
-                tr('Alles erledigt.', 'All done.'),
-                style: TextStyle(color: c.muted),
-              ),
-            ),
-          for (final t in open.take(5)) TaskTile(task: t),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () => editTask(context),
-              icon: const Icon(Icons.add),
-              label: Text(tr('Aufgabe', 'Task')),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Verrechnete, noch nicht bezahlte Rechnungen (überfällige zuerst).
-/// Ohne offene Rechnungen erscheint die Karte nicht.
-class _InvoicesCard extends StatelessWidget {
-  const _InvoicesCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final s = ContiScope.of(context);
-    final c = context.conti;
-    final today = Day.today();
-    final open =
-        s.orders.where((o) => o.status == OrderStatus.invoiced).toList()
-          ..sort((a, b) => (a.dueDate ?? today).compareTo(b.dueDate ?? today));
-    if (open.isEmpty) return const SizedBox.shrink();
-    final sum = open.fold(0, (a, o) => a + o.total);
-    final overdue = open.where((o) => o.overdue(today)).length;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: SectionCard(
-        title: tr('Offene Rechnungen', 'Open invoices'),
-        trailing: Text(
-          'CHF ${Money.format(sum)}',
-          style: TextStyle(
-            color: overdue > 0 ? c.minus : c.muted,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
-        child: Column(
-          children: [
-            for (final o in open.take(6))
-              ListTile(
-                dense: true,
-                leading: Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      colors: o.overdue(today) ? c.sun : c.sky,
-                    ),
-                  ),
-                ),
-                title: Text(
-                  '${o.invoiceNumber} · ${s.client(o.clientId)?.displayName ?? o.title}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
-                  o.dueDate == null
-                      ? ''
-                      : o.overdue(today)
-                      ? tr(
-                          'seit ${Day.short(o.dueDate!)} überfällig',
-                          'overdue since ${Day.short(o.dueDate!)}',
-                        )
-                      : tr(
-                          'zahlbar bis ${Day.short(o.dueDate!)}',
-                          'payable by ${Day.short(o.dueDate!)}',
-                        ),
-                  style: TextStyle(color: o.overdue(today) ? c.minus : c.muted),
-                ),
-                trailing: Text(
-                  Money.format(o.total),
-                  style: const TextStyle(
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-                onTap: () => openOrderEditor(context, order: o),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// Neue Buchung mit voreingestellter Art (für Schnellknöpfe).
 Future<void> newEntryOf(BuildContext context, EntryKind kind) =>
     openEntryEditor(context, kind: kind);
 
-/// Jahresabschluss: was für Steuern zurückzulegen ist, und der Weg zum Abschluss.
-class _ClosingCard extends StatelessWidget {
-  const _ClosingCard({required this.year});
-  final int year;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = ContiScope.of(context);
-    final c = context.conti;
-    final today = Day.today();
-    final prev = today.year - 1;
-    // In der ersten Jahreshälfte ans Vorjahr erinnern, solange es offen ist.
-    final remindPrev = year == today.year && today.month <= 6 && s.years.contains(prev) && !s.isYearClosed(prev);
-    final r = s.reportOf(year);
-    final percent = s.business.taxReservePercent;
-    final reserve = r.businessIncome <= 0 ? 0 : (r.businessIncome * percent / 100).round();
-    final closed = s.isYearClosed(year);
-    return SectionCard(
-      title: tr('Steuern und Abschluss', 'Taxes and accounts'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (remindPrev) ...[
-            Row(
-              children: [
-                Icon(Icons.event_note_outlined, color: c.sky[1]),
-                const SizedBox(width: 10),
-                Expanded(child: Text(tr('Der Abschluss $prev ist noch offen.', 'The accounts for $prev are still open.'))),
-                TextButton(onPressed: () => openClosingScreen(context, year: prev), child: Text(tr('Öffnen', 'Open'))),
-              ],
-            ),
-            const Divider(height: 20),
-          ],
-          if (!closed) ...[
-            CapsLabel(tr('Für Steuern und AHV zurücklegen', 'Set aside for taxes and AHV')),
-            const SizedBox(height: 6),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(child: BigNumber(Money.format(reserve), size: 30)),
-                TextButton(onPressed: () => _editPercent(context, s), child: Text('$percent %')),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              tr(
-                'Ungefähr $percent % vom Einkommen ${year == today.year ? 'bis heute' : year} (${Money.format(r.businessIncome)}). Eine Faustregel, keine Steuerrechnung.',
-                'About $percent% of the income ${year == today.year ? 'so far' : 'in $year'} (${Money.format(r.businessIncome)}). A rule of thumb, not a tax calculation.',
-              ),
-              style: TextStyle(color: c.muted, fontSize: 13),
-            ),
-            const SizedBox(height: 12),
-          ],
-          Row(
-            children: [
-              Icon(closed ? Icons.lock : Icons.fact_check_outlined, color: closed ? c.plus : c.muted, size: 20),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  closed ? tr('Jahr $year abgeschlossen', 'Year $year closed') : tr('Jahresabschluss $year', 'Annual accounts $year'),
-                ),
-              ),
-              TextButton(onPressed: () => openClosingScreen(context, year: year), child: Text(tr('Öffnen', 'Open'))),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _editPercent(BuildContext context, ContiState s) async {
-    var v = s.business.taxReservePercent.toDouble();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: Text(tr('Wie viel zurücklegen?', 'How much to set aside?')),
-          content: SizedBox(
-            width: 400,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tr(
-                    'Selbständige zahlen Einkommenssteuern und AHV selbst. Viele legen 20 bis 30 % vom Gewinn zur Seite. Die genaue Höhe hängt von Kanton, Gemeinde und Familie ab.',
-                    'As a self-employed person you pay income tax and AHV yourself. Many set aside 20 to 30% of the profit. The exact amount depends on canton, municipality and family.',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text('${v.round()} %', style: Theme.of(context).textTheme.headlineSmall),
-                Slider(value: v, min: 5, max: 50, divisions: 45, onChanged: (x) => setState(() => v = x)),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Abbrechen', 'Cancel'))),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('Sichern', 'Save'))),
-          ],
-        ),
-      ),
-    );
-    if (ok == true) await s.saveBusiness(s.business.copy()..taxReservePercent = v.round());
-  }
-}
-
-/// Budget: geplanter Gewinn, Hochrechnung und die Zeilen, die Aufmerksamkeit brauchen.
+/// Budget: die Zeilen, die Aufmerksamkeit brauchen (Gewinn und Hochrechnung stehen im Kopf).
 class _BudgetCard extends StatelessWidget {
   const _BudgetCard({required this.year});
   final int year;
@@ -746,32 +536,9 @@ class _BudgetCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    CapsLabel(tr('Geplanter Gewinn', 'Planned profit')),
-                    Text(Money.format(r.plannedProfit), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w300)),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    CapsLabel(tr('Hochrechnung', 'Forecast')),
-                    Text(Money.format(r.forecastProfit), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w300)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          for (final row in rows.take(3))
+          for (final (i, row) in rows.take(3).indexed)
             Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
               child: Builder(
                 builder: (context) {
                   final (colors, stateColor, stateText) = budgetLook(context, row);

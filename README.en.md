@@ -16,10 +16,12 @@ Conti is a simple cash book for sole traders and freelancers: income, expenses, 
 ## What Conti does today
 
 - **Record entries:** income, expenses and transfers between your own accounts, with date, description, account and category. One receipt can be split across several categories.
+- **Quick entry on the phone:** a sheet with number keys, your most used categories as buttons, account and “Scan receipt”. Conti suggests the category from the description, learned from your earlier entries (“strings” → materials). “All details” opens the full form.
 - **Accounts** such as bank, PostFinance, cash and TWINT, with opening and current balance.
 - **Categories** for self-employed people, ready to use and editable, including subcategories (e.g. Expenses → Travel).
 - **Receipts** attached to any entry: **scan** them on your phone (Conti detects the edges of the receipt, straightens it and makes a PDF, also with several pages) or take a photo, or choose a PDF or image on the computer.
-- **Overview:** profit of the year, income and expenses, monthly bars, totals per category, account balances.
+- **Overview:** at the top, the income of the year in large figures, calculated the same way as in the annual accounts. Next to it, how much to set aside for taxes and AHV (percentage adjustable), the forecast for the whole year and what clients still owe you. Below: monthly bars, budget, totals per category, account balances and the latest entries.
+- **To do:** overdue invoices, used-up lesson packs, tasks, expenses without a receipt (from CHF 20) and open annual accounts in one list, most urgent first. Each row has the matching button: Remind, Next pack, Done, View.
 - **Search and filter** by year, type, account, category and text.
 - **Clients** with address, contact and notes. The client card shows orders, tasks, entries and the amount due.
 - **Products** with price and unit (flat, per hour, per lesson, per piece).
@@ -32,8 +34,7 @@ Conti is a simple cash book for sole traders and freelancers: income, expenses, 
 - **Depreciation:** mark a larger purchase (instrument, amplifier, laptop) as an “acquisition” in the entry. Conti depreciates it every year using the tax administration’s rates.
 - **Private shares** for a car (flat 0.9 % per month), phone or internet, plus business costs paid privately such as a home office. For money between business and private there are the categories “Private withdrawal” and “Private deposit”.
 - **Budget:** income targets and expense limits per category, per year or per month. Bars show where you are and where you should be today, with traffic-light colours and a forecast for the year. Take it over from last year with one button.
-- **Set aside for taxes:** the home page shows roughly how much to put aside (percentage adjustable).
-- **Tasks** with a deadline and colours (yellow, orange, red), on the home page and in the client card, plus **reminder notifications** on Android and Windows.
+- **Tasks** with a deadline and colours (yellow, orange, red), under “To do” and in the client card, plus **reminder notifications** on Android and Windows.
 - **My business:** name, address, IBAN (validated, recognises QR-IBANs), logo, signature, canton. Everyone sets up their own business, none of it is built into the program.
 - **Import** from the previous bookkeeping app (`.json` file), with a preview. Importing twice creates no duplicates.
 - **Sync via Dropbox** between Windows and Android: at start-up, every two minutes and shortly after every change. What two devices record offline is merged. The data lives in your Dropbox in the “Apps” folder.

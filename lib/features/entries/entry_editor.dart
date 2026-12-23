@@ -21,21 +21,82 @@ import '../../core/money.dart';
 import '../../widgets/visuals.dart';
 
 /// Buchung erfassen oder ändern (eigene Seite, auf dem Handy bildschirmfüllend).
-Future<void> openEntryEditor(BuildContext context, {Entry? entry, EntryKind? kind, bool isNew = false}) {
+/// [added]: Belege, die schon kopiert wurden, aber noch zu keiner gesicherten
+/// Buchung gehören (werden beim Abbrechen wieder weggeräumt).
+Future<void> openEntryEditor(BuildContext context, {Entry? entry, EntryKind? kind, bool isNew = false, List<Attachment> added = const []}) {
   return Navigator.of(context).push(
     MaterialPageRoute<void>(
       fullscreenDialog: true,
-      builder: (_) => EntryEditor(entry: entry, kind: kind, isNew: isNew || entry == null),
+      builder: (_) => EntryEditor(entry: entry, kind: kind, isNew: isNew || entry == null, added: added),
     ),
   );
 }
 
+/// Quittung scannen (Android): Rand erkennen, gerade ziehen, als PDF im
+/// Belegordner ablegen. null = abgebrochen oder ging nicht (Hinweis erscheint).
+Future<Attachment?> scanReceipt(BuildContext context, {required int year}) async {
+  final s = ContiScope.read(context);
+  final messenger = ScaffoldMessenger.of(context);
+  // Lädt Google Play den Scanner zum ersten Mal, kann es etwas dauern.
+  var waited = false;
+  final timer = Timer(const Duration(seconds: 2), () {
+    waited = true;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(tr('Einen Moment, der Scanner wird vorbereitet …', 'One moment, the scanner is being prepared …')),
+        duration: const Duration(seconds: 30),
+      ),
+    );
+  });
+  try {
+    final bytes = await ReceiptScanner.scanPdf();
+    timer.cancel();
+    if (waited) messenger.hideCurrentSnackBar();
+    if (bytes == null) return null;
+    return await s.addAttachmentBytes(bytes: bytes, name: 'Beleg ${Day.toKey(DateTime.now())}.pdf', year: year);
+  } catch (e, st) {
+    timer.cancel();
+    if (waited) messenger.hideCurrentSnackBar();
+    ErrorLog.record(e, st, where: 'Beleg scannen');
+    final reason = e is ScannerUnavailable ? e.reason : '$e';
+    messenger.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 10),
+        content: Text(
+          tr(
+            'Scannen ging nicht. Nimm stattdessen „Foto“.\nGrund: $reason',
+            'Scanning did not work. Use “Photo” instead.\nReason: $reason',
+          ),
+        ),
+      ),
+    );
+    return null;
+  }
+}
+
+/// Beleg mit der Kamera fotografieren. null = abgebrochen oder ging nicht.
+Future<Attachment?> takeReceiptPhoto(BuildContext context, {required int year}) async {
+  final s = ContiScope.read(context);
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final x = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 80, maxWidth: 2400);
+    if (x == null) return null;
+    final name = 'Beleg ${Day.toKey(DateTime.now())}${p.extension(x.name).isEmpty ? '.jpg' : p.extension(x.name)}';
+    return await s.addAttachmentBytes(bytes: await x.readAsBytes(), name: name, year: year);
+  } catch (e, st) {
+    ErrorLog.record(e, st, where: 'Foto aufnehmen');
+    messenger.showSnackBar(SnackBar(content: Text(tr('Die Kamera liess sich nicht öffnen.', 'The camera could not be opened.'))));
+    return null;
+  }
+}
+
 class EntryEditor extends StatefulWidget {
-  const EntryEditor({super.key, this.entry, this.kind, required this.isNew});
+  const EntryEditor({super.key, this.entry, this.kind, required this.isNew, this.added = const []});
 
   final Entry? entry;
   final EntryKind? kind;
   final bool isNew;
+  final List<Attachment> added;
 
   @override
   State<EntryEditor> createState() => _EntryEditorState();
@@ -74,6 +135,7 @@ class _EntryEditorState extends State<EntryEditor> {
   @override
   void initState() {
     super.initState();
+    _added.addAll(widget.added);
     final s = ContiScope.read(context);
     final src = widget.entry;
     if (src != null) {
@@ -237,64 +299,18 @@ class _EntryEditorState extends State<EntryEditor> {
     }
   }
 
-  /// Quittung scannen: Rand erkennen, gerade ziehen, als PDF anhängen.
   Future<void> _scan() async {
-    final s = ContiScope.read(context);
-    final messenger = ScaffoldMessenger.of(context);
-    // Lädt Google Play den Scanner zum ersten Mal, kann es etwas dauern.
-    var waited = false;
-    final timer = Timer(const Duration(seconds: 2), () {
-      waited = true;
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(tr('Einen Moment, der Scanner wird vorbereitet …', 'One moment, the scanner is being prepared …')),
-          duration: const Duration(seconds: 30),
-        ),
-      );
-    });
-    try {
-      final bytes = await ReceiptScanner.scanPdf();
-      timer.cancel();
-      if (waited) messenger.hideCurrentSnackBar();
-      if (bytes == null) return;
-      final a = await s.addAttachmentBytes(bytes: bytes, name: 'Beleg ${Day.toKey(DateTime.now())}.pdf', year: _e.date.year);
-      _added.add(a);
-      if (mounted) setState(() => _e.attachments.add(a));
-    } catch (e, st) {
-      timer.cancel();
-      if (waited) messenger.hideCurrentSnackBar();
-      ErrorLog.record(e, st, where: 'Beleg scannen');
-      final reason = e is ScannerUnavailable ? e.reason : '$e';
-      messenger.showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 10),
-          content: Text(
-            tr(
-              'Scannen ging nicht. Nimm stattdessen „Foto“.\nGrund: $reason',
-              'Scanning did not work. Use “Photo” instead.\nReason: $reason',
-            ),
-          ),
-        ),
-      );
-    }
+    final a = await scanReceipt(context, year: _e.date.year);
+    if (a == null) return;
+    _added.add(a);
+    if (mounted) setState(() => _e.attachments.add(a));
   }
 
   Future<void> _takePhoto() async {
-    final s = ContiScope.read(context);
-    try {
-      final x = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 80, maxWidth: 2400);
-      if (x == null) return;
-      final name = 'Beleg ${Day.toKey(DateTime.now())}${p.extension(x.name).isEmpty ? '.jpg' : p.extension(x.name)}';
-      final a = await s.addAttachmentBytes(bytes: await x.readAsBytes(), name: name, year: _e.date.year);
-      _added.add(a);
-      setState(() => _e.attachments.add(a));
-    } catch (e, st) {
-      ErrorLog.record(e, st, where: 'Foto aufnehmen');
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(tr('Die Kamera liess sich nicht öffnen.', 'The camera could not be opened.'))));
-      }
-    }
+    final a = await takeReceiptPhoto(context, year: _e.date.year);
+    if (a == null) return;
+    _added.add(a);
+    if (mounted) setState(() => _e.attachments.add(a));
   }
 
   Future<void> _open(Attachment a) async {
